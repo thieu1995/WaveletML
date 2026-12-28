@@ -126,3 +126,20 @@ and `evolutionary construction and pruning
 <https://www.sciencedirect.com/science/article/pii/S0925231212001154>`_.
 The pruning example demonstrates parameter reduction. Its accuracy on one
 split cannot establish an improvement over the original network.
+
+Comparing training seeds
+------------------------
+
+Run the comparison from a source checkout with WaveletML installed::
+
+    python -m examples.compare_hybrid_seeds
+
+The script generates 240 synthetic samples and holds the same 60 test rows
+out of all fits. Seeds 0 through 4 vary the internal split and training.
+Each model gets the same 40 final Adam epochs. The hybrid models also get
+five MEALPY generations with a population of ten. Warm-up, local learning
+and network sizes differ, so the comparisons do not control for runtime.
+The script prints each run, parameter count and elapsed fit time along with
+mean test RMSE and sample standard deviation. Do not select a seed from
+the test scores. Use independent datasets and repeat the outer splits
+before drawing conclusions about generalization.
