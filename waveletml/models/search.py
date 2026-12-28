@@ -19,8 +19,8 @@ class MhaWnnSearchCV(GridSearchCV):
     and a deterministic CV splitter. The search seed controls MEALPY only.
 
     The optimizer proposes candidates sequentially. Set n_jobs to parallelize
-    folds. As in GridSearchCV, best_estimator_ is refitted on all supplied
-    rows by default. cv_results_ contains the candidates actually evaluated.
+    folds. As in GridSearchCV, ``best_estimator_`` is refitted on all supplied
+    rows by default. ``cv_results_`` contains the candidates actually evaluated.
     """
 
     def __init__(

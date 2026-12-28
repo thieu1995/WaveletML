@@ -1,28 +1,17 @@
-============
 Installation
 ============
 
-* Install the `current PyPI release <https://pypi.python.org/pypi/waveletml />`_::
+Install the latest `PyPI release <https://pypi.org/project/waveletml/>`_::
 
-   $ pip install waveletml==0.2.0
+    python -m pip install waveletml
 
+To use the new networks and search API from this development branch::
 
-* Install directly from source code::
+    python -m pip install git+https://github.com/thieu1995/WaveletML.git@dev/1.0.0
 
-   $ git clone https://github.com/thieu1995/WaveletML.git
-   $ cd WaveletML
-   $ python setup.py install
+Check the installed version::
 
-* In case, you want to install the development version from Github::
-
-   $ pip install git+https://github.com/thieu1995/WaveletML
-
-
-After installation, you can import MetaPerceptron as any other Python module::
-
-   $ python
-   >>> import waveletml
-   >>> waveletml.__version__
+    python -c "import waveletml; print(waveletml.__version__)"
 
 ========
 Examples
@@ -44,7 +33,7 @@ In this example, we will use ``Adam`` optimizer to train Wavelet Weighted Linear
     data = Data(X, y)
 
     # Split train and test
-    data.split_train_test(test_size=0.2, random_state=2, inplace=True, shuffle=True)
+    data.split_train_test(test_size=0.2, random_state=2, inplace=True, shuffle=True, stratify=y)
     print(data.X_train.shape, data.X_test.shape)
 
     # Scaling dataset
@@ -121,14 +110,4 @@ In this example, we will use ``Genetic Algorithm - GA`` to train Wavelet Summati
     for k, v in model.network.named_parameters():
         print(f"{k}: {v.shape}, {v.data}")
 
-For more use cases, please read the `examples <https://github.com/thieu1995/WaveletML/tree/main/examples>`_ folder.
-
-
-.. toctree::
-   :maxdepth: 4
-
-.. toctree::
-   :maxdepth: 4
-
-.. toctree::
-   :maxdepth: 4
+For more use cases, please read the `examples <https://github.com/thieu1995/WaveletML/tree/dev/1.0.0/examples>`_ folder.

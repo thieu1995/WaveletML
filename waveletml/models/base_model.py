@@ -241,7 +241,7 @@ class WnnClassifierMixin(ClassifierMixin):
     metric_class = ClassificationMetric
 
     def predict_proba(self, X):
-        """Return one probability per class in classes_ order."""
+        """Return one probability per class in ``classes_`` order."""
         logits = self._output(X)
         if self.task not in ("classification", "binary_classification"):
             raise ValueError("predict_proba is only available for classification tasks.")

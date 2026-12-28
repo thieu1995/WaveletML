@@ -54,13 +54,3 @@ License
 =======
 
 The project is licensed under GNU General Public License (GPL) V3 license.
-
-
-.. toctree::
-   :maxdepth: 4
-
-.. toctree::
-   :maxdepth: 4
-
-.. toctree::
-   :maxdepth: 4

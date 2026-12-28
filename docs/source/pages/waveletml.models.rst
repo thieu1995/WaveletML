@@ -33,3 +33,11 @@ waveletml.models.mha\_wnn module
    :members:
    :undoc-members:
    :show-inheritance:
+
+
+Cross-validated search
+----------------------
+
+.. automodule:: waveletml.models.search
+   :members:
+   :show-inheritance:

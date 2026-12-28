@@ -55,7 +55,7 @@ class BaseGdWnnModel(BaseModel):
         return X, torch.tensor(y, device=self.device_, dtype=torch.float32).reshape(-1, self.size_output)
 
     def fit(self, X, y):
-        """Train from scratch and store epoch averages in loss_train and loss_valid_."""
+        """Train from scratch and store epoch averages in loss_train and ``loss_valid_``."""
         X, y = self._prepare(X, y)
         if self.epochs < 1:
             raise ValueError("epochs must be positive.")
