@@ -1,6 +1,33 @@
 Hybrid wavelet networks
 =======================
 
+A wavelet far from the observations can have a tiny gradient. A population
+search can propose new centers even in that case. The cost is extra
+network evaluations. Start with a gradient-only baseline on the same
+split and choose what the population should optimize.
+
+.. list-table::
+   :header-rows: 1
+
+   * - Family
+     - Population searches
+     - When gradient updates run
+   * - Hybrid
+     - Initial weights of a fixed :doc:`architecture <networks>`
+     - Once the best candidate is known
+   * - Memetic
+     - A layout index and initial weights
+     - Inside every evaluation and after selection
+   * - Pruned
+     - Which units to keep from a wide model
+     - Before and after mask selection
+
+All three use `MEALPY <https://doi.org/10.1016/j.sysarc.2023.102871>`_
+for population search. Specify ``mha_optim`` and ``mha_params`` for this
+phase, and ``optim`` and ``optim_params`` for final PyTorch training.
+The papers below motivate parts of these estimators. Their datasets,
+preprocessing and full experimental protocols differ from the examples.
+
 MEALPY initialization followed by gradient descent
 ---------------------------------------------------
 
@@ -43,9 +70,13 @@ each fold. Keep the final test rows out of both searches.
 .. literalinclude:: ../../../examples/exam_hybrid.py
    :language: python
 
-A related study used GA initialization and gradient refinement for a
-`fuzzy wavelet network <https://doi.org/10.1155/2018/8241342>`_.
-WaveletML applies the two stages to its own network classes.
+**Research context.** Huang et al. (2018) combined fuzzy clustering,
+genetic initialization and gradient refinement in a `fuzzy wavelet
+network for water quality prediction <https://doi.org/10.1155/2018/8241342>`_.
+The shared idea is to select a starting point globally, then refine it
+locally. The Iris example uses PSO and ordinary wavelet layers without
+fuzzy rules. Only the outer search changes the architecture. To compare
+initialization alone, hold the architecture, split and Adam budget fixed.
 
 Joint topology and weight search
 --------------------------------
@@ -83,10 +114,17 @@ layers so that replaying a candidate reproduces its local updates.
 .. literalinclude:: ../../../examples/exam_memetic.py
    :language: python
 
-For background, see the `memetic climber <https://people.idsia.ch/~juergen/Togelius2008memetic.pdf>`_
-on learning topology and weights at different time scales and
-`Lamarckian evolution and the Baldwin effect <https://arxiv.org/abs/cs/0603004>`_.
-The padded representation and training schedule here are WaveletML design choices.
+**Research context.** Togelius, Gomez and Schmidhuber (2008) explored
+`memetic climbing in topology and weight space <https://doi.org/10.1109/CEC.2008.4631241>`_.
+Their work motivates searching structure and weights at different time
+scales. Castillo et al. discuss `inheriting learned changes versus scoring
+their effects <https://arxiv.org/abs/cs/0603004>`_. WaveletML uses the
+second approach with a padded vector and deterministic SGD replay.
+
+For example, with 30 active parameters out of 60 and a penalty of 0.02,
+the fitness adds 0.01 to the loss. A 60-parameter layout must reduce loss
+by more than 0.01 to win against it. Rescaling regression targets changes
+the relative importance of this penalty.
 
 Pruning between two gradient phases
 ------------------------------------
@@ -120,10 +158,14 @@ as warm-up, with mini-batches and callbacks. Compare ``warmup_history_``,
 .. literalinclude:: ../../../examples/exam_pruned.py
    :language: python
 
-Related work includes `wavelet initialization by selection
-<https://www.neurones.espci.fr/Francais.Docs/dossier_recherche/Articles_PS/initialisation.pdf>`_
-and `evolutionary construction and pruning
-<https://www.sciencedirect.com/science/article/pii/S0925231212001154>`_.
+**Research context.** Oussar and Dreyfus (2000) study `selecting wavelets
+for initialization <https://doi.org/10.1016/S0925-2312(00)00295-2>`_.
+Yang and Chen (2012) study `evolutionary construction and pruning
+<https://doi.org/10.1016/j.neucom.2012.01.024>`_ in neural networks.
+WaveletML starts with a trained set of units and only removes units.
+It searches masks without retraining every candidate. A mask keeping
+five of twenty units adds 0.005 to the loss at a penalty of 0.02.
+
 The pruning example demonstrates parameter reduction. Its accuracy on one
 split cannot establish an improvement over the original network.
 
@@ -134,7 +176,8 @@ Run the comparison from a source checkout with WaveletML installed::
 
     python -m examples.compare_hybrid_seeds
 
-The script generates 240 synthetic samples and holds the same 60 test rows
+The :download:`comparison script <../../../examples/compare_hybrid_seeds.py>`
+generates 240 synthetic samples and holds the same 60 test rows
 out of all fits. Seeds 0 through 4 vary the internal split and training.
 Each model gets the same 40 final Adam epochs. The hybrid models also get
 five MEALPY generations with a population of ten. Warm-up, local learning

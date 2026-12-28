@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.0.0.dev0] – Unreleased
+## [1.0.0] – 2026-12-28
 
 ### 🧠 Networks and model selection
 
@@ -69,7 +69,15 @@
   Fixed the DOI and package links. HTML builds check local files and fragments in CI.
 - GitHub Actions covers Python 3.8–3.14 on main, development branches and pull requests.
   It builds a wheel from the source distribution, checks package metadata and uploads HTML
-  documentation. Publishing to package registries remains restricted to published releases.
+  documentation. A stable version tag on main must match the built distributions. After tests,
+  Actions creates a GitHub Release with both packages and publishes them to TestPyPI and PyPI.
+- Documented six [network architectures](docs/source/pages/networks.rst), their parameter
+  counts, wavelet functions, scientific sources and differences from the published methods.
+  Added tests for the six parameter counts and repaired archived workflow badge links.
+- Explained the training choices and research background in all 32 example scripts.
+  Regression examples report errors in the original target units. The callback example
+  restores the best validation checkpoint. CI runs all examples and the three Python blocks
+  in the README with `python -m tests.run_examples`.
 
 ## [0.2.0] – Major Update
 

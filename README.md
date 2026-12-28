@@ -1,6 +1,6 @@
 # WaveletML: A Scalable and Extensible Wavelet Neural Network Framework
 
-[![GitHub release](https://img.shields.io/badge/release-0.2.0-yellow.svg)](https://github.com/thieu1995/WaveletML/releases)
+[![GitHub release](https://img.shields.io/badge/release-1.0.0-yellow.svg)](https://github.com/thieu1995/WaveletML/releases)
 [![PyPI version](https://badge.fury.io/py/waveletml.svg)](https://badge.fury.io/py/waveletml)
 ![PyPI - Python Version](https://img.shields.io/pypi/pyversions/waveletml.svg)
 ![PyPI - Downloads](https://img.shields.io/pypi/dm/waveletml.svg)
@@ -130,7 +130,7 @@ data.X_train, scaler_X = data.scale(data.X_train, scaling_methods=("standard", "
 data.X_test = scaler_X.transform(data.X_test)
 
 data.y_train, scaler_y = data.scale(data.y_train, scaling_methods=("standard", "minmax"))
-data.y_test = scaler_y.transform(data.y_test.reshape(-1, 1))
+## Keep the test targets in their original units.
 
 print(type(data.X_train), type(data.y_train))
 
@@ -143,20 +143,20 @@ model = MhaWnnRegressor(size_hidden=10, wavelet_fn="morlet", act_output=None,
 model.fit(data.X_train, data.y_train)
 
 ## Test the model
-y_pred = model.predict(data.X_test)
+y_pred = scaler_y.inverse_transform(model.predict(data.X_test)).ravel()
 print(y_pred)
 
 ## Calculate some metrics
-print(model.evaluate(y_true=data.y_test, y_pred=y_pred, list_metrics=["R2", "NSE", "MAPE", "NNSE"]))
+print(model.evaluate(y_true=data.y_test, y_pred=y_pred, list_metrics=["R2", "MAE", "RMSE"]))
 
 ## Print model parameters
 for k, v in model.network.named_parameters():
     print(f"{k}: {v.shape}, {v.data}")
 ```
 
-### 🔎 Architecture search (1.0 development branch)
+### 🔎 Architecture search (1.0.0)
 
-Install this branch with `python -m pip install git+https://github.com/thieu1995/WaveletML.git@dev/1.0.0`.
+Install this version with `python -m pip install waveletml==1.0.0`.
 Use a pipeline to fit the scaler inside each cross-validation fold.
 
 ```python
@@ -188,7 +188,7 @@ With `inplace=False`, the four arrays are returned without changing the `Data` o
 Binary classifiers now return two probability columns. Use `predict_proba(X)[:, 1]` for the
 second class. Regression predictions preserve the target rank passed to `fit`.
 
-Please read the [examples](https://github.com/thieu1995/WaveletML/tree/dev/1.0.0/examples) folder for more use cases.
+Please read the [examples](https://github.com/thieu1995/WaveletML/tree/main/examples) folder for more use cases.
 
 
 ## 📚 Documentation
@@ -225,7 +225,7 @@ Please include these citations if you plan to use this library:
 @software{thieu20250525WaveletML,
   author       = {Nguyen Van Thieu},
   title        = {WaveletML: A Scalable and Extensible Wavelet Neural Network Framework},
-  month        = June,
+  month        = May,
   year         = 2025,
   doi         = {10.6084/m9.figshare.29095376},
   url          = {https://github.com/thieu1995/WaveletML}

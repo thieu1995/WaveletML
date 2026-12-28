@@ -38,6 +38,7 @@ def build_archives(app, exception):
                 text = text.replace(
                     "https://pypi.python.org/pypi/waveletml /", "https://pypi.org/project/waveletml/"
                 )
+                text = text.replace("publish-package.yaml", "publish-package.yml")
                 text = text.replace("MetaPerceptron as", "WaveletML as")
                 text = text.replace("28802435", "29095376").replace("28802531", "29095376")
                 text = text.replace("WaveletML/tree/main/", f"WaveletML/tree/v{version}/")

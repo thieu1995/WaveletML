@@ -4,32 +4,11 @@ Training and model selection
 Choosing a network
 ------------------
 
-Supply a class or its name as ``wnn_type`` to any GD or MHA estimator.
-The network classes themselves are PyTorch modules. The four estimators
-provide the sklearn interface.
-
-.. list-table::
-   :header-rows: 1
-   :widths: 40 60
-
-   * - Network
-     - Hidden representation
-   * - CustomWaveletWeightedLinearNetwork
-     - One wavelet per learned projection (default).
-   * - CustomWaveletProductNetwork
-     - Product of the per-feature responses. Products may approach zero in high dimensions.
-   * - CustomWaveletSummationNetwork
-     - Sum of responses across features.
-   * - CustomWaveletExpansionNetwork
-     - Separate responses for every feature and neuron.
-   * - CustomWaveletShortcutNetwork
-     - Product wavelets plus a direct linear input-to-output path.
-   * - CustomWaveletDeepNetwork
-     - Stacked projections. Use ``size_hidden=(16, 8, 4)`` for three layers or an integer for two equal layers.
-
-Morlet and Mexican hat are differentiable. Haar (``haar`` or ``db1``)
-is piecewise constant, so gradient training only learns downstream weights
-for that path. MEALPY can also move the centers and scales.
+Start with :doc:`networks` to choose a hidden representation. Supply
+the class or its name as ``wnn_type``. The network classes are PyTorch
+modules. For the sklearn interface, choose a classifier or regressor from
+one of five families. GD and MHA use a single training strategy. The
+:doc:`hybrid` guide covers Hybrid, Memetic and Pruned estimators.
 
 What the optimizer sees
 -----------------------
@@ -38,7 +17,8 @@ What the optimizer sees
   classification. With ``valid_rate=0.1``, the estimator holds out 10% of the
   rows passed to fit, stratifying classification labels. The split must have
   enough samples per class. Early stopping monitors validation loss and
-  stops on the last epoch. Use a checkpoint to save the best weights.
+  keeps the weights of the stopping epoch. The :download:`callback example
+  <../../../examples/exam_callbacks.py>` saves and restores the best weights.
 * **MHA** optimizes the flat vector of trainable weights, translations and
   scales on all rows supplied to fit. Bounds default to [-1, 1]. Set
   ``obj_name`` to select the training metric. Accuracy and MSE are the defaults.
@@ -91,18 +71,26 @@ For regression try ``["MAE", "RMSE", "WAPE", "R2"]``. Inspect
 ``MhaWnnRegressor.SUPPORTED_REG_OBJECTIVES`` for available directions.
 Some metrics require specific target domains or multiple classes per fold.
 
-Research background
--------------------
+How the search relates to the literature
+----------------------------------------
 
-* `Alexandridis et al., section 3.3.1 <https://kar.kent.ac.uk/57441/1/2017%20-%20IJF.pdf>`_
-  describe product wavelets with direct linear connections, the basis for the shortcut architecture.
-* `Designing Wavelet Networks Using Genetic Algorithms <https://www.ist.aichi-pu.ac.jp/~koba/files/EUFIT97.pdf>`_
-  studies genetic selection of wavelet network components.
-* `Improved particle swarm optimization and WNNs <https://doi.org/10.1155/2014/521629>`_
-  illustrates optimization of WNN parameters.
+Wang et al. (2014) used `improved particle swarm optimization for a WNN
+<https://doi.org/10.1155/2014/521629>`_ in a cutting-load identification task.
+The related idea in ``MhaWnnClassifier`` and ``MhaWnnRegressor`` is to
+score whole networks without differentiating the loss. WaveletML uses
+`MEALPY <https://doi.org/10.1016/j.sysarc.2023.102871>`_ optimizers.
+Selecting ``OriginalPSO`` runs standard PSO. It does not implement the
+paper's modified swarm or its sensor pipeline.
 
-The configurable stack and discrete cross-validation search are WaveletML
-implementations. These examples do not reproduce the papers' experimental results.
+Kobayashi and Torioka (1997) studied genetic selection of wavelet windows
+in `Designing Wavelet Networks Using Genetic Algorithms
+<https://www.ist.aichi-pu.ac.jp/~koba/files/EUFIT97.pdf>`_. In contrast,
+``MhaWnnSearchCV`` selects *estimator configurations*. Its default
+optimizer is `differential evolution (Storn and Price, 1997)
+<https://doi.org/10.1023/A:1008202821328>`_. WaveletML supplies the
+discrete grid mapping and the fold evaluation. For example, two distinct
+configurations with three folds require six fits plus one optional refit.
+Repeated visits to an evaluated configuration reuse its score.
 
 Building versioned documentation
 --------------------------------

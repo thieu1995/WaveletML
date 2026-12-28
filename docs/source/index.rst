@@ -51,6 +51,7 @@ references are built from the corresponding Git releases.
    :caption: 📘 User guide
 
    pages/quick_start
+   pages/networks
    pages/training
    pages/hybrid
 

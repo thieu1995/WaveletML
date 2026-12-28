@@ -4,6 +4,18 @@
 #       Github: https://github.com/thieu1995        %
 # --------------------------------------------------%
 
+"""Predict diabetes progression with wavelet feature expansion.
+
+WaveletML retains every neuron-feature response as a separate column.
+With d features and h hidden units the readout learns d * h coefficients
+per output. This gives it a separate weight for each localized feature.
+Adam updates the weights, wavelet centers and scales by backpropagation.
+Compare a single pipeline, cross-validation and an exhaustive grid search.
+
+Wavelet network background
+Zhang and Benveniste (1992), Wavelet networks. https://doi.org/10.1109/72.165591
+"""
+
 from sklearn.datasets import load_diabetes
 from sklearn.model_selection import cross_val_score, train_test_split, GridSearchCV
 from sklearn.pipeline import Pipeline
@@ -11,7 +23,7 @@ from waveletml import DataTransformer, GdWnnRegressor, CustomWaveletExpansionNet
 
 
 def get_cross_val_score(X, y, cv=3):
-    # Train and test
+    # Keep the scaler in the pipeline so it learns only from each training fold.
     model = GdWnnRegressor(
         size_hidden=10,
         wavelet_fn="morlet",
@@ -30,10 +42,10 @@ def get_cross_val_score(X, y, cv=3):
 
 
 def get_pipe_line(X, y):
-    # Split train and test
+    # Set aside test rows before fitting any transform or selecting parameters.
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=2)
 
-    # Train and test
+    # Keep the scaler in the pipeline so it learns only from each training fold.
     model = GdWnnRegressor(
         size_hidden=10,
         wavelet_fn="morlet",
@@ -60,12 +72,13 @@ def get_pipe_line(X, y):
 
 
 def get_grid_search(X, y):
-    # Split train and test
+    # Set aside test rows before fitting any transform or selecting parameters.
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=2)
 
+    # Haar is piecewise constant, so only its readout learns through gradients.
     para_grid = {"net__wavelet_fn": ("morlet", "mexican_hat", "haar"), "net__size_hidden": [10, 20, 30]}
 
-    # Create a gridsearch
+    # The net__ prefix routes parameters to the estimator inside the pipeline.
     model = GdWnnRegressor(
         epochs=10,
         batch_size=16,
@@ -73,6 +86,7 @@ def get_grid_search(X, y):
         optim_params=None,
         valid_rate=None,
         seed=42,
+        verbose=False,
         wnn_type=CustomWaveletExpansionNetwork,
     )
     clf = GridSearchCV(
@@ -85,17 +99,17 @@ def get_grid_search(X, y):
     clf.fit(X_train, y_train)
     print("Best parameters found: ", clf.best_params_)
     print("Best model: ", clf.best_estimator_)
-    print("Best training score: ", clf.best_score_)
+    print("Best mean CV score: ", clf.best_score_)
     print(clf)
 
-    # Predict
+    # Evaluate the refitted winner on rows excluded from all folds.
     y_pred = clf.predict(X_test)
-    return model.evaluate(
+    return clf.best_estimator_["net"].evaluate(
         y_true=y_test, y_pred=y_pred, list_metrics=["MAE", "RMSE", "R", "NNSE", "KGE", "R2"]
     )
 
 
-# Load data object
+# The dataset ships with sklearn. Each row represents one observation.
 X, y = load_diabetes(return_X_y=True)
 
 print(get_cross_val_score(X, y, cv=3))

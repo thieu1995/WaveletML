@@ -1,7 +1,34 @@
 import numpy as np
+import pytest
 import torch
 
-from waveletml import CustomWaveletDeepNetwork, CustomWaveletShortcutNetwork, GdWnnRegressor, MhaWnnClassifier
+from waveletml import (
+    CustomWaveletDeepNetwork,
+    CustomWaveletExpansionNetwork,
+    CustomWaveletProductNetwork,
+    CustomWaveletShortcutNetwork,
+    CustomWaveletSummationNetwork,
+    CustomWaveletWeightedLinearNetwork,
+    GdWnnRegressor,
+    MhaWnnClassifier,
+)
+
+
+@pytest.mark.parametrize(
+    "architecture,width,count",
+    [
+        (CustomWaveletWeightedLinearNetwork, 5, 31),
+        (CustomWaveletProductNetwork, 5, 36),
+        (CustomWaveletSummationNetwork, 5, 36),
+        (CustomWaveletExpansionNetwork, 5, 46),
+        (CustomWaveletShortcutNetwork, 5, 39),
+        (CustomWaveletDeepNetwork, (5, 4), 58),
+    ],
+)
+def test_documented_search_dimensions(architecture, width, count):
+    network = architecture(3, width, 1, seed=0)
+    assert sum(p.numel() for p in network.parameters() if p.requires_grad) == count
+    assert network.get_weights_size() == network.get_weights().size == count
 
 
 def test_shortcut_formula():
