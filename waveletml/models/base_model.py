@@ -6,20 +6,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 import torch
-from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin
+from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin, MultiOutputMixin
 from sklearn.preprocessing import LabelEncoder
 from sklearn.utils.multiclass import check_classification_targets
 from sklearn.utils.validation import check_is_fitted
 from permetrics import RegressionMetric, ClassificationMetric
 from waveletml.models import custom_wnn
 from waveletml.helpers.evaluator import PROBABILITY_METRICS, metric_value
-
-try:
-    from sklearn.utils.validation import validate_data
-except ImportError:  # scikit-learn < 1.6
-
-    def validate_data(estimator, *args, **kwargs):
-        return estimator._validate_data(*args, **kwargs)
+from waveletml.helpers._validation import validate_data
 
 
 def probabilities(logits):
@@ -33,9 +27,41 @@ def probabilities(logits):
 class BaseModel(BaseEstimator):
     """Common interface for WaveletML estimators."""
 
+    # Keep the pre-1.0 names available while exposing sklearn fitted attributes.
+    @property
+    def network(self):
+        return self.network_
+
+    @property
+    def optimizer(self):
+        return self.optimizer_
+
+    @property
+    def loss_train(self):
+        return self.loss_train_
+
+    @property
+    def task(self):
+        return self.task_
+
+    @task.setter
+    def task(self, value):
+        self.task_ = value
+
+    @property
+    def size_input(self):
+        return self.n_features_in_
+
+    @property
+    def size_output(self):
+        return self.size_output_
+
+    @property
+    def wnn_model(self):
+        return type(self.network_)
+
     def _prepare(self, X, y):
-        if hasattr(self, "network_"):
-            del self.network_
+        self._fitted = False
         if self._classification and np.asarray(y).ndim == 2 and np.shape(y)[1] > 1:
             y = np.asarray(y)
             if not (np.isin(y, [0, 1]).all() and (y.sum(axis=1) == 1).all()):
@@ -45,34 +71,33 @@ class BaseModel(BaseEstimator):
             self,
             X,
             y,
-            dtype=np.float32,
+            dtype=np.float32 if self._classification else np.float64,
             multi_output=not self._classification,
             y_numeric=not self._classification,
         )
-        self.size_input = self.n_features_in_
         if self._classification:
             check_classification_targets(y)
             self.encoder_ = LabelEncoder().fit(y)
             self.classes_ = self.encoder_.classes_
             if len(self.classes_) < 2:
-                raise ValueError("Training requires at least two classes.")
+                raise ValueError("Got one class. Training requires at least two classes.")
             y = self.encoder_.transform(y)
-            self.size_output = 1 if len(self.classes_) == 2 else len(self.classes_)
-            self.task = "binary_classification" if self.size_output == 1 else "classification"
+            self.size_output_ = 1 if len(self.classes_) == 2 else len(self.classes_)
+            self.task_ = "binary_classification" if self.size_output_ == 1 else "classification"
             if self.act_output not in (
                 None,
                 "None",
                 "Identity",
-                "Sigmoid" if self.size_output == 1 else "Softmax",
+                "Sigmoid" if self.size_output_ == 1 else "Softmax",
             ):
                 raise ValueError(
                     "Use act_output=None for classification. Probability conversion is automatic."
                 )
         else:
-            self.size_output = 1 if y.ndim == 1 else y.shape[1]
-            self.task = "regression" if self.size_output == 1 else "multi_regression"
+            self.size_output_ = 1 if y.ndim == 1 else y.shape[1]
+            self.task_ = "regression" if self.size_output_ == 1 else "multi_regression"
             self._flat_target = y.ndim == 1
-        self.loss_train = []
+        self.loss_train_ = []
         return X, y
 
     def _new_network(self):
@@ -87,26 +112,31 @@ class BaseModel(BaseEstimator):
             or cls is custom_wnn.BaseCustomWNN
         ):
             raise ValueError("wnn_type must name a concrete BaseCustomWNN subclass.")
-        self.wnn_model = cls
-        return cls(
-            input_dim=self.size_input,
+        network = cls(
+            input_dim=self.n_features_in_,
             hidden_dim=self.size_hidden,
-            output_dim=self.size_output,
+            output_dim=self.size_output_,
             wavelet_fn=self.wavelet_fn,
             act_output=None if self._classification else self.act_output,
             seed=self.seed,
         )
 
+        # Float64 regression limits roundoff differences between batch and
+        # individual predictions. Apple MPS only supports single precision.
+        if not self._classification and getattr(self, "device_", torch.device("cpu")).type != "mps":
+            network.double()
+        return network
+
     def __sklearn_is_fitted__(self):
-        return hasattr(self, "network_")
+        return getattr(self, "_fitted", False)
 
     @torch.no_grad()
     def _output(self, X):
-        check_is_fitted(self, "network_")
-        X = validate_data(self, X, reset=False, dtype=np.float32)
+        check_is_fitted(self)
+        X = validate_data(self, X, reset=False, dtype=np.float32 if self._classification else np.float64)
         self.network_.eval()
-        device = next(self.network_.parameters()).device
-        return self.network_(torch.tensor(X, device=device)).cpu()
+        param = next(self.network_.parameters())
+        return self.network_(torch.tensor(X, device=param.device, dtype=param.dtype)).cpu()
 
     def evaluate(self, y_true, y_pred, list_metrics=None):
         """Evaluate supplied labels, probabilities or regression predictions with PerMetrics."""
@@ -146,7 +176,7 @@ class BaseModel(BaseEstimator):
         if getattr(self, "loss_train", None) is None:
             print(f"{self.__class__.__name__} model doesn't have training loss!")
         else:
-            data = {"epoch": list(range(1, len(self.loss_train) + 1)), "loss": self.loss_train}
+            data = {"epoch": list(range(1, len(self.loss_train_) + 1)), "loss": self.loss_train_}
             pd.DataFrame(data).to_csv(f"{save_path}/{filename}", index=False)
 
     def save_evaluation_metrics(
@@ -211,7 +241,8 @@ class BaseModel(BaseEstimator):
         Path(save_path).mkdir(parents=True, exist_ok=True)
         if filename[-4:] != ".pkl":
             filename += ".pkl"
-        pickle.dump(self, open(f"{save_path}/{filename}", "wb"))
+        with open(Path(save_path) / filename, "wb") as stream:
+            pickle.dump(self, stream)
 
     @staticmethod
     def load_model(load_path="history", filename="model.pkl"):
@@ -232,7 +263,8 @@ class BaseModel(BaseEstimator):
         """
         if filename[-4:] != ".pkl":
             filename += ".pkl"
-        return pickle.load(open(f"{load_path}/{filename}", "rb"))
+        with open(Path(load_path) / filename, "rb") as stream:
+            return pickle.load(stream)
 
 
 class WnnClassifierMixin(ClassifierMixin):
@@ -243,7 +275,7 @@ class WnnClassifierMixin(ClassifierMixin):
     def predict_proba(self, X):
         """Return one probability per class in ``classes_`` order."""
         logits = self._output(X)
-        if self.task not in ("classification", "binary_classification"):
+        if self.task_ not in ("classification", "binary_classification"):
             raise ValueError("predict_proba is only available for classification tasks.")
         return probabilities(logits).numpy()
 
@@ -253,12 +285,12 @@ class WnnClassifierMixin(ClassifierMixin):
         return self.classes_[indices]
 
 
-class WnnRegressorMixin(RegressorMixin):
+class WnnRegressorMixin(MultiOutputMixin, RegressorMixin):
     _classification = False
     _defaults = ("MSE", "MAE")
     metric_class = RegressionMetric
 
     def predict(self, X):
         """Return predictions with the same target rank as in fit."""
-        pred = self._output(X).numpy()
+        pred = self._output(X).numpy().astype(np.float64, copy=False)
         return pred.ravel() if self._flat_target else pred

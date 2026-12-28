@@ -6,7 +6,8 @@
 
 import numpy as np
 from sklearn.model_selection import train_test_split
-from sklearn.base import BaseEstimator, TransformerMixin
+from sklearn.base import BaseEstimator, TransformerMixin, OneToOneFeatureMixin
+from waveletml.helpers._validation import validate_data
 from sklearn.utils.validation import check_is_fitted
 from sklearn.preprocessing import StandardScaler, MinMaxScaler, MaxAbsScaler, RobustScaler
 from waveletml.helpers.data_scaler import (
@@ -149,7 +150,7 @@ class FeatureEngineering:
         return X_new
 
 
-class DataTransformer(TransformerMixin, BaseEstimator):
+class DataTransformer(OneToOneFeatureMixin, TransformerMixin, BaseEstimator):
     """
     The class is used to transform data using different scaling techniques.
 
@@ -234,7 +235,7 @@ class DataTransformer(TransformerMixin, BaseEstimator):
         self : object
             Fitted transformer.
         """
-        X = self._ensure_2d(X)
+        X = validate_data(self, X)
         methods = [self.scaling_methods] if isinstance(self.scaling_methods, str) else self.scaling_methods
         params = self.list_dict_paras
         if params is None:
@@ -244,7 +245,6 @@ class DataTransformer(TransformerMixin, BaseEstimator):
         if len(methods) == 0 or len(methods) != len(params):
             raise ValueError("Provide one parameter dictionary per scaling method.")
         scalers = [self._get_scaler(name, args) for name, args in zip(methods, params)]
-        self.n_features_in_ = X.shape[1]
         for scaler in scalers:
             X = scaler.fit_transform(X)
         self.scalers_ = scalers
@@ -264,8 +264,8 @@ class DataTransformer(TransformerMixin, BaseEstimator):
         X_transformed : array-like
             Transformed data.
         """
-        X = self._ensure_2d(X)
         check_is_fitted(self, "scalers_")
+        X = validate_data(self, X, reset=False)
         for scaler in self.scalers_:
             X = scaler.transform(X)
         return X
@@ -314,10 +314,9 @@ class Data:
 
     @staticmethod
     def scale(X, scaling_methods=("standard",), list_dict_paras=None):
-        X = np.asarray(X)
-        if X.ndim == 1:
-            X = np.reshape(X, (-1, 1))
-        if X.ndim != 2:
+        if np.ndim(X) == 1:
+            X = np.asarray(X).reshape(-1, 1)
+        if np.ndim(X) != 2:
             raise TypeError("Invalid X data type. It should be array-like with shape (n samples, m features)")
         scaler = DataTransformer(scaling_methods=scaling_methods, list_dict_paras=list_dict_paras)
         data = scaler.fit_transform(X)
@@ -350,7 +349,7 @@ class Data:
             stratify=stratify,
         )
         if not inplace:
-            return split
+            return tuple(split)
         self.X_train, self.X_test, self.y_train, self.y_test = split
 
     def set_train_test(self, X_train=None, y_train=None, X_test=None, y_test=None):

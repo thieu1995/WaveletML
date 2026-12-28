@@ -37,9 +37,7 @@ class BaseCustomWNN(nn.Module):
 
     SUPPORTED_WAVELETS = ("morlet", "mexican_hat", "haar", "db1")
     SUPPORTED_ACTIVATIONS = [
-        "Threshold",
         "ReLU",
-        "RReLU",
         "Hardtanh",
         "ReLU6",
         "Sigmoid",
@@ -51,20 +49,17 @@ class BaseCustomWNN(nn.Module):
         "ELU",
         "CELU",
         "SELU",
-        "GLU",
         "GELU",
         "Hardshrink",
         "LeakyReLU",
         "LogSigmoid",
         "Softplus",
         "Softshrink",
-        "MultiheadAttention",
         "PReLU",
         "Softsign",
         "Tanhshrink",
         "Softmin",
         "Softmax",
-        "Softmax2d",
         "LogSoftmax",
     ]
 
@@ -82,10 +77,12 @@ class BaseCustomWNN(nn.Module):
         # Determine activation for the output layer based on the task
         if act_output is None or act_output == "None":
             self.act_out = nn.Identity()
-        elif act_output == "Softmax":
-            self.act_out = nn.Softmax(dim=1)
-        else:
+        elif act_output in ("Softmax", "Softmin", "LogSoftmax"):
+            self.act_out = getattr(nn, act_output)(dim=1)
+        elif act_output in self.SUPPORTED_ACTIVATIONS:
             self.act_out = getattr(nn.modules.activation, act_output)()
+        else:
+            raise ValueError(f"Unsupported output activation {act_output!r}.")
 
         self.wavelet_fn = getattr(wf, wavelet_fn)
 

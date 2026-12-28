@@ -48,11 +48,20 @@ class BaseGdWnnModel(BaseModel):
         self.wnn_type = wnn_type
         self.callbacks = callbacks
 
+    @property
+    def criterion(self):
+        return self.criterion_
+
+    @property
+    def valid_mode(self):
+        return self.valid_mode_
+
     def _tensors(self, X, y):
-        X = torch.tensor(X, device=self.device_, dtype=torch.float32)
-        if self.task == "classification":
+        dtype = torch.float32 if self._classification or self.device_.type == "mps" else torch.float64
+        X = torch.tensor(X, device=self.device_, dtype=dtype)
+        if self.task_ == "classification":
             return X, torch.tensor(y, device=self.device_, dtype=torch.long)
-        return X, torch.tensor(y, device=self.device_, dtype=torch.float32).reshape(-1, self.size_output)
+        return X, torch.tensor(y, device=self.device_, dtype=dtype).reshape(-1, self.size_output_)
 
     def fit(self, X, y):
         """Train from scratch and store epoch averages in loss_train and ``loss_valid_``."""
@@ -62,10 +71,10 @@ class BaseGdWnnModel(BaseModel):
         self.device_ = torch.device("cuda" if self.device == "gpu" else self.device or "cpu")
         if self.device_.type == "cuda" and not torch.cuda.is_available():
             raise ValueError("GPU is not available. Please set device to 'cpu'.")
-        self.valid_mode = self.valid_rate is not None
+        self.valid_mode_ = self.valid_rate is not None
         self.loss_valid_ = []
         validation = None
-        if self.valid_mode:
+        if self.valid_mode_:
             if not 0 < self.valid_rate < 1:
                 raise ValueError("Validation rate must be between 0 and 1.")
             X, Xv, y, yv = train_test_split(
@@ -82,19 +91,20 @@ class BaseGdWnnModel(BaseModel):
             raise ValueError("Expected BaseCallback instances.")
         if self.verbose and not any(isinstance(cb, PrintLossCallback) for cb in self.callbacks_):
             self.callbacks_.append(PrintLossCallback())
-        self.network = self._new_network().to(self.device_)
-        self.optimizer = getattr(torch.optim, self.optim)(
-            self.network.parameters(), **(self.optim_params or {})
+        self.network_ = self._new_network().to(self.device_)
+        self.optimizer_ = getattr(torch.optim, self.optim)(
+            self.network_.parameters(), **(self.optim_params or {})
         )
-        self.criterion = nn.MSELoss()
+        self.criterion_ = nn.MSELoss()
         if self._classification:
-            self.criterion = nn.BCEWithLogitsLoss() if self.size_output == 1 else nn.CrossEntropyLoss()
+            self.criterion_ = nn.BCEWithLogitsLoss() if self.size_output_ == 1 else nn.CrossEntropyLoss()
         generator = None if self.seed is None else torch.Generator().manual_seed(int(self.seed))
         loader = DataLoader(
             TensorDataset(*self._tensors(X, y)), batch_size=self.batch_size, shuffle=True, generator=generator
         )
         self._train(loader, validation)
-        self.network_ = self.network.eval()
+        self.network_.eval()
+        self._fitted = True
         return self
 
     def _train(self, loader, validation):
@@ -103,29 +113,29 @@ class BaseGdWnnModel(BaseModel):
         for epoch in range(self.epochs):
             for cb in self.callbacks_:
                 cb.on_epoch_begin(epoch)
-            self.network.train()
+            self.network_.train()
             total = 0.0
             for i, (xb, yb) in enumerate(loader):
                 for cb in self.callbacks_:
                     cb.on_batch_begin(i)
-                self.optimizer.zero_grad()
-                loss = self.criterion(self.network(xb), yb)
+                self.optimizer_.zero_grad()
+                loss = self.criterion_(self.network_(xb), yb)
                 loss.backward()
-                self.optimizer.step()
+                self.optimizer_.step()
                 total += loss.item() * len(xb)
                 for cb in self.callbacks_:
                     cb.on_batch_end(i)
-            self.loss_train.append(total / len(loader.dataset))
+            self.loss_train_.append(total / len(loader.dataset))
             val_loss = None
             if validation is not None:
-                self.network.eval()
+                self.network_.eval()
                 with torch.no_grad():
-                    val_loss = self.criterion(self.network(validation[0]), validation[1]).item()
+                    val_loss = self.criterion_(self.network_(validation[0]), validation[1]).item()
                 self.loss_valid_.append(val_loss)
             logs = {
-                "loss": self.loss_train[-1],
+                "loss": self.loss_train_[-1],
                 "val_loss": val_loss,
-                "model_state_dict": self.network.state_dict(),
+                "model_state_dict": self.network_.state_dict(),
             }
             for cb in self.callbacks_:
                 cb.on_epoch_end(epoch, logs=logs)

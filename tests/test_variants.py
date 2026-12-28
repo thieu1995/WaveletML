@@ -33,9 +33,9 @@ def test_deep_topology_and_weights():
     net = reg.network_
     assert [layer.weights.shape for layer in net.hidden_layers] == [(6, 2), (4, 6), (3, 4)]
     assert all(layer.scales.grad.abs().sum() > 0 for layer in net.hidden_layers)
-    replica = CustomWaveletDeepNetwork(2, (6, 4, 3), 2)
+    replica = CustomWaveletDeepNetwork(2, (6, 4, 3), 2).double()
     replica.set_weights(net.get_weights())
-    np.testing.assert_allclose(replica(torch.Tensor(x)).detach().numpy(), reg.predict(x))
+    np.testing.assert_allclose(replica(torch.tensor(x)).detach().numpy(), reg.predict(x))
     clf = MhaWnnClassifier(
         wnn_type="CustomWaveletDeepNetwork",
         size_hidden=3,
@@ -43,3 +43,12 @@ def test_deep_topology_and_weights():
         verbose=False,
     ).fit(x, x[:, 0] > 0)
     assert len(clf.network_.hidden_layers) == 2
+
+
+def test_registered_functions_and_activations():
+    for name in CustomWaveletDeepNetwork.SUPPORTED_WAVELETS:
+        net = CustomWaveletDeepNetwork(3, 5, 2, wavelet_fn=name, seed=0)
+        assert torch.isfinite(net(torch.ones(4, 3))).all()
+    for name in CustomWaveletDeepNetwork.SUPPORTED_ACTIVATIONS:
+        net = CustomWaveletDeepNetwork(3, 5, 2, act_output=name, seed=0)
+        assert net(torch.ones(4, 3)).shape == (4, 2)

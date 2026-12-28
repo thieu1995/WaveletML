@@ -101,12 +101,16 @@ class BaseMhaWnnModel(BaseModel):
         self.n_workers = n_workers
         self.termination = termination
 
+    @property
+    def minmax(self):
+        return self.minmax_
+
     def get_name(self):
-        return f"{self.optimizer.name}-WNN-{self.optim_params}"
+        return f"{self.optimizer_.name}-WNN-{self.optim_params}"
 
     def build_model(self):
-        self.network = self._new_network().eval()
-        self.optimizer = make_optimizer(self.optim, self.optim_params)
+        self.network_ = self._new_network().eval()
+        self.optimizer_ = make_optimizer(self.optim, self.optim_params)
 
     @staticmethod
     def _set_lb_ub(lb=None, ub=None, n_dims=None):
@@ -118,7 +122,7 @@ class BaseMhaWnnModel(BaseModel):
 
     def objective_function(self, solution):
         """Evaluate a vector using the fitted training objective."""
-        return self.optimizer.problem.obj_func(solution)
+        return self.optimizer_.problem.obj_func(solution)
 
     def fit(self, X, y):
         """Optimize the selected training objective and restore the best candidate."""
@@ -129,11 +133,11 @@ class BaseMhaWnnModel(BaseModel):
             raise ValueError(
                 "obj_name is not supported. Please check the library: permetrics to see the supported objective function."
             )
-        self.minmax = metrics[self.obj_name_]
+        self.minmax_ = metrics[self.obj_name_]
         self.build_model()
-        lb, ub = self._set_lb_ub(self.lb, self.ub, self.network.get_weights_size())
+        lb, ub = self._set_lb_ub(self.lb, self.ub, self.network_.get_weights_size())
         fitness = _Fitness(
-            deepcopy(self.network),
+            deepcopy(self.network_),
             torch.tensor(X),
             y,
             self._classification,
@@ -143,19 +147,19 @@ class BaseMhaWnnModel(BaseModel):
         problem = {
             "obj_func": fitness,
             "bounds": FloatVar(lb=lb, ub=ub),
-            "minmax": self.minmax,
+            "minmax": self.minmax_,
             "log_to": "console" if self.verbose else None,
         }
-        best = self.optimizer.solve(
+        best = self.optimizer_.solve(
             problem,
             mode=self.mode,
             n_workers=self.n_workers,
             termination=deepcopy(self.termination),
             seed=self.seed,
         )
-        self.network.set_weights(best.solution)
-        self.loss_train = np.asarray(self.optimizer.history.list_global_best_fit)
-        self.network_ = self.network
+        self.network_.set_weights(best.solution)
+        self.loss_train_ = np.asarray(self.optimizer_.history.list_global_best_fit)
+        self._fitted = True
         return self
 
 

@@ -133,3 +133,27 @@ def test_multiclass_metrics():
     expected = f1_score(y, model.predict(X), average="weighted")
     assert model.loss_train[-1] == pytest.approx(expected)
     assert model.scores(X, y, ["F1S"])["F1S"] == pytest.approx(expected)
+
+
+def test_transformer_preserves_feature_order():
+    _, fitted = Data.scale(X)
+    assert list(fitted.get_feature_names_out()) == list(X.columns)
+    with pytest.raises(ValueError):
+        fitted.transform(X[["b", "a", "c"]])
+    with pytest.raises(ValueError):
+        DataTransformer().fit(X.a)
+    assert Data.scale(X.a)[0].shape == (len(X), 1)
+
+
+@pytest.mark.parametrize("cls", [GdWnnRegressor, MhaWnnRegressor])
+def test_regression_persistence_and_batch_consistency(cls, tmp_path):
+    options = {"epochs": 3} if cls is GdWnnRegressor else {"optim_params": BUDGET}
+    reg = cls(verbose=False, **options).fit(X, X[["a", "c"]])
+    reg.save_model(tmp_path)
+    restored = reg.load_model(tmp_path)
+    pred = restored.predict(X)
+    assert pred.dtype == np.float64
+    np.testing.assert_allclose(pred, reg.predict(X))
+    np.testing.assert_allclose(pred[:1], reg.predict(X[:1]), atol=1e-10)
+    restored.save_y_predicted(X, X[["a", "c"]], tmp_path)
+    assert pd.read_csv(tmp_path / "y_predicted.csv").shape == (40, 4)

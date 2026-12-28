@@ -47,6 +47,7 @@ jobs:
         if: matrix.python-version == '3.11'
         run: |
           python -m flake8 waveletml tests examples docs/source/*.py docs/check_links.py
+          python -m tests.check_sklearn
           python examples/exam_search.py
           python examples/wavelet_product/exam_MhaWnnClassifier_multi.py
           python -m pip install -r docs/requirements.txt build twine
