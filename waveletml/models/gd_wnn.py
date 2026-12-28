@@ -91,21 +91,26 @@ class BaseGdWnnModel(BaseModel):
             raise ValueError("Expected BaseCallback instances.")
         if self.verbose and not any(isinstance(cb, PrintLossCallback) for cb in self.callbacks_):
             self.callbacks_.append(PrintLossCallback())
-        self.network_ = self._new_network().to(self.device_)
-        self.optimizer_ = getattr(torch.optim, self.optim)(
-            self.network_.parameters(), **(self.optim_params or {})
-        )
         self.criterion_ = nn.MSELoss()
         if self._classification:
             self.criterion_ = nn.BCEWithLogitsLoss() if self.size_output_ == 1 else nn.CrossEntropyLoss()
+        train = self._tensors(X, y)
+        self.network_ = self._initialize_network(train, validation).to(self.device_)
+        self.optimizer_ = getattr(torch.optim, self.optim)(
+            self.network_.parameters(), **(self.optim_params or {})
+        )
         generator = None if self.seed is None else torch.Generator().manual_seed(int(self.seed))
         loader = DataLoader(
-            TensorDataset(*self._tensors(X, y)), batch_size=self.batch_size, shuffle=True, generator=generator
+            TensorDataset(*train), batch_size=self.batch_size, shuffle=True, generator=generator
         )
         self._train(loader, validation)
         self.network_.eval()
         self._fitted = True
         return self
+
+    def _initialize_network(self, train, validation):
+        """Build the network after splitting the data and before creating the optimizer."""
+        return self._new_network()
 
     def _train(self, loader, validation):
         for cb in self.callbacks_:

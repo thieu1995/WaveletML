@@ -52,6 +52,7 @@ references are built from the corresponding Git releases.
 
    pages/quick_start
    pages/training
+   pages/hybrid
 
 .. toctree::
    :maxdepth: 3

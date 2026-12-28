@@ -4,6 +4,9 @@
 
 ### 🧠 Networks and model selection
 
+- Added `HybridWnnClassifier` and `HybridWnnRegressor` for MEALPY weight initialization followed
+  by PyTorch fine-tuning. The two stages share a training split. See [the hybrid guide](docs/source/pages/hybrid.rst).
+
 - Added `CustomWaveletShortcutNetwork`, a product wavelet model with a direct linear input path.
   The readout applies the output activation once, after summing both paths.
 - Added `CustomWaveletDeepNetwork`. An integer width builds two hidden layers.

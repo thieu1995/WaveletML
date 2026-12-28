@@ -41,3 +41,11 @@ Cross-validated search
 .. automodule:: waveletml.models.search
    :members:
    :show-inheritance:
+
+
+Hybrid training
+---------------
+
+.. automodule:: waveletml.models.hybrid_wnn
+   :members:
+   :show-inheritance:

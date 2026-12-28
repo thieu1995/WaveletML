@@ -21,7 +21,11 @@ from waveletml.models.gd_wnn import GdWnnClassifier, GdWnnRegressor
 from waveletml.models.mha_wnn import MhaWnnClassifier, MhaWnnRegressor
 from waveletml.models.search import MhaWnnSearchCV
 
+from waveletml.models.hybrid_wnn import HybridWnnClassifier, HybridWnnRegressor
+
 __all__ = [
+    "HybridWnnClassifier",
+    "HybridWnnRegressor",
     "MhaWnnSearchCV",
     "ModelCheckpointCallback",
     "EarlyStoppingCallback",

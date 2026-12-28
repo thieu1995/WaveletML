@@ -49,6 +49,7 @@ jobs:
           python -m flake8 waveletml tests examples docs/source/*.py docs/check_links.py
           python -m tests.check_sklearn
           python examples/exam_search.py
+          python examples/exam_hybrid.py
           python examples/wavelet_product/exam_MhaWnnClassifier_multi.py
           python -m pip install -r docs/requirements.txt build twine
           python -m sphinx -W -b html docs/source docs/build/html
