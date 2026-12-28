@@ -19,8 +19,10 @@ from waveletml.models.custom_wnn import (
 )
 from waveletml.models.gd_wnn import GdWnnClassifier, GdWnnRegressor
 from waveletml.models.mha_wnn import MhaWnnClassifier, MhaWnnRegressor
+from waveletml.models.search import MhaWnnSearchCV
 
 __all__ = [
+    "MhaWnnSearchCV",
     "ModelCheckpointCallback",
     "EarlyStoppingCallback",
     "FileLoggerCallback",
