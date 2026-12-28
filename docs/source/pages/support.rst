@@ -2,12 +2,18 @@
 Citation Request
 ================
 
-Please include these citations if you plan to use this library::
+The `WaveletML software record <https://doi.org/10.6084/m9.figshare.29095376>`_
+identifies the project on Figshare. Report the installed version separately
+(e.g. WaveletML 1.0.0). Cite `MEALPY <https://doi.org/10.1016/j.sysarc.2023.102871>`_
+when using population search. See :doc:`networks` and :doc:`hybrid` for
+the papers behind the individual models.
+
+BibTeX entries::
 
     @software{thieu20250525WaveletML,
       author       = {Nguyen Van Thieu},
       title        = {WaveletML: A Scalable and Extensible Wavelet Neural Network Framework},
-      month        = June,
+      month        = May,
       year         = 2025,
       doi         = {10.6084/m9.figshare.29095376},
       url          = {https://github.com/thieu1995/WaveletML}
@@ -54,13 +60,3 @@ License
 =======
 
 The project is licensed under GNU General Public License (GPL) V3 license.
-
-
-.. toctree::
-   :maxdepth: 4
-
-.. toctree::
-   :maxdepth: 4
-
-.. toctree::
-   :maxdepth: 4

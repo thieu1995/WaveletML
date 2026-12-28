@@ -46,7 +46,7 @@ setuptools.setup(
         "Gradient Descent Optimization", "Metaheuristic Optimization", "Model Wrapping",
         "Benchmarking", "machine learning", "artificial intelligence", "metaheuristics",
         "metaheuristic optimization", "nature-inspired algorithms", "generalization",
-        "optimization algorithms", "model selection", "Cross-validation"
+        "optimization algorithms", "model selection", "Cross-validation",
         "Genetic algorithm (GA)", "Particle swarm optimization (PSO)", "Ant colony optimization (ACO)",
         "Differential evolution (DE)", "Simulated annealing", "Grey wolf optimizer (GWO)",
         "Whale Optimization Algorithm (WOA)", "automl", "parameter search", "mealpy", "search algorithm",
@@ -78,6 +78,7 @@ setuptools.setup(
         "Programming Language :: Python :: 3.11",
         "Programming Language :: Python :: 3.12",
         "Programming Language :: Python :: 3.13",
+        "Programming Language :: Python :: 3.14",
         "Topic :: System :: Benchmark",
         "Topic :: Scientific/Engineering",
         "Topic :: Scientific/Engineering :: Mathematics",
@@ -92,7 +93,7 @@ setuptools.setup(
     ],
     install_requires=REQUIREMENTS,
     extras_require={
-        "dev": ["pytest==7.1.2", "pytest-cov==4.0.0", "flake8>=4.0.1"],
+        "dev": ["pytest>=8.3.5", "pytest-cov>=5", "flake8>=4.0.1"],
     },
     python_requires='>=3.8',
 )

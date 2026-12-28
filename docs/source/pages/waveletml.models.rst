@@ -33,3 +33,35 @@ waveletml.models.mha\_wnn module
    :members:
    :undoc-members:
    :show-inheritance:
+
+
+Cross-validated search
+----------------------
+
+.. automodule:: waveletml.models.search
+   :members:
+   :show-inheritance:
+
+
+Hybrid training
+---------------
+
+.. automodule:: waveletml.models.hybrid_wnn
+   :members:
+   :show-inheritance:
+
+
+Memetic training
+----------------
+
+.. automodule:: waveletml.models.memetic_wnn
+   :members:
+   :show-inheritance:
+
+
+Structured pruning
+------------------
+
+.. automodule:: waveletml.models.pruned_wnn
+   :members:
+   :show-inheritance:

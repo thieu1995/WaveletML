@@ -1,13 +1,12 @@
 #!/usr/bin/env python
 # Created by "Thieu" at 03:47, 19/05/2025 ----------%
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
+#       Email: nguyenthieu2102@gmail.com            %
+#       Github: https://github.com/thieu1995        %
 # --------------------------------------------------%
 
 import operator
 import numpy as np
 from numbers import Number
-
 
 SEQUENCE = (list, tuple, np.ndarray)
 DIGIT = (int, np.integer)
@@ -55,7 +54,7 @@ def is_str_in_list(value: str, my_list: list):
     Returns:
         bool: True if the value is in the list, False otherwise.
     """
-    if type(value) == str and my_list is not None:
+    if isinstance(value, str) and my_list is not None:
         return True if value in my_list else False
     return False
 

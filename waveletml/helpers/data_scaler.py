@@ -1,14 +1,14 @@
 #!/usr/bin/env python
 # Created by "Thieu" at 03:48, 19/05/2025 ----------%
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
+#       Email: nguyenthieu2102@gmail.com            %
+#       Github: https://github.com/thieu1995        %
 # --------------------------------------------------%
 
 import numpy as np
-from scipy.stats import boxcox, yeojohnson
+from scipy.special import boxcox
 from scipy.special import inv_boxcox
 from sklearn.base import BaseEstimator, TransformerMixin
-from sklearn.preprocessing import StandardScaler, MinMaxScaler, MaxAbsScaler, RobustScaler
+from sklearn.preprocessing import PowerTransformer
 
 
 class OneHotEncoder:
@@ -18,6 +18,7 @@ class OneHotEncoder:
     Attributes:
         categories_ (np.ndarray): Sorted array of unique categories fitted from the input data.
     """
+
     def __init__(self):
         """Initialize the encoder with no categories."""
         self.categories_ = None
@@ -201,6 +202,7 @@ class ObjectiveScaler:
     """
     For label scaler in classification (binary and multiple classification)
     """
+
     def __init__(self, obj_name="sigmoid", ohe_scaler=None):
         """
         ohe_scaler: Need to be an instance of One-Hot-Encoder for softmax scaler (multiple classification problem)
@@ -233,7 +235,7 @@ class ObjectiveScaler:
         return data
 
 
-class Log1pScaler(BaseEstimator, TransformerMixin):
+class Log1pScaler(TransformerMixin, BaseEstimator):
     """
     Apply the natural logarithm (base e) to each element of the input data.
     This is useful for transforming data that may have a long tail distribution.
@@ -252,7 +254,7 @@ class Log1pScaler(BaseEstimator, TransformerMixin):
         return np.expm1(X)
 
 
-class LogeScaler(BaseEstimator, TransformerMixin):
+class LogeScaler(TransformerMixin, BaseEstimator):
     """
     Apply the natural logarithm (base e) to each element of the input data.
     This is useful for transforming data that may have a long tail distribution.
@@ -271,7 +273,7 @@ class LogeScaler(BaseEstimator, TransformerMixin):
         return np.exp(X)
 
 
-class SqrtScaler(BaseEstimator, TransformerMixin):
+class SqrtScaler(TransformerMixin, BaseEstimator):
     """
     Apply the square root transformation to each element of the input data.
     This is useful for transforming data that may have a long tail distribution.
@@ -287,10 +289,10 @@ class SqrtScaler(BaseEstimator, TransformerMixin):
 
     def inverse_transform(self, X):
         # Apply the square of each element to reverse the square root transformation
-        return X ** 2
+        return X**2
 
 
-class BoxCoxScaler(BaseEstimator, TransformerMixin):
+class BoxCoxScaler(TransformerMixin, BaseEstimator):
     """
     Apply the Box-Cox transformation to stabilize variance and make the data more normally distributed.
     The Box-Cox transformation is only defined for positive data.
@@ -302,20 +304,22 @@ class BoxCoxScaler(BaseEstimator, TransformerMixin):
     def fit(self, X, y=None):
         # Estimate the lambda parameter from the data if not provided
         if self.lmbda is None:
-            _, self.lmbda = boxcox(X.flatten())
+            self.lmbda_ = PowerTransformer(method="box-cox").fit(X).lambdas_
+        else:
+            self.lmbda_ = self.lmbda
         return self
 
     def transform(self, X):
         # Apply the Box-Cox transformation to the data
-        X_new = boxcox(X.flatten(), lmbda=self.lmbda)
+        X_new = boxcox(X, self.lmbda_)
         return X_new.reshape(X.shape)
 
     def inverse_transform(self, X):
         # Inverse transform using the original lambda parameter
-        return inv_boxcox(X, self.lmbda)
+        return inv_boxcox(X, self.lmbda_)
 
 
-class YeoJohnsonScaler(BaseEstimator, TransformerMixin):
+class YeoJohnsonScaler(TransformerMixin, BaseEstimator):
     """
     Apply the Yeo-Johnson transformation to stabilize variance and make the data more normally distributed.
     The Yeo-Johnson transformation can handle both positive and negative data.
@@ -325,27 +329,28 @@ class YeoJohnsonScaler(BaseEstimator, TransformerMixin):
         self.lmbda = lmbda
 
     def fit(self, X, y=None):
-        # Estimate the lambda parameter from the data if not provided
+        self.transformer_ = PowerTransformer(method="yeo-johnson", standardize=False)
         if self.lmbda is None:
-            _, self.lmbda = yeojohnson(X.flatten())
+            self.transformer_.fit(X)
+        else:
+            self.transformer_.n_features_in_ = X.shape[1]
+            self.transformer_.lambdas_ = np.broadcast_to(self.lmbda, (X.shape[1],))
         return self
 
     def transform(self, X):
-        # Apply the Yeo-Johnson transformation to the data
-        X_new = boxcox(X.flatten(), lmbda=self.lmbda)
-        return X_new.reshape(X.shape)
+        return self.transformer_.transform(X)
 
     def inverse_transform(self, X):
-        # Inverse transform using the original lambda parameter
-        return inv_boxcox(X, self.lmbda)
+        return self.transformer_.inverse_transform(X)
 
 
-class SinhArcSinhScaler(BaseEstimator, TransformerMixin):
+class SinhArcSinhScaler(TransformerMixin, BaseEstimator):
     """
     Apply the sinh-arc-sinh transformation to increase kurtosis and skewness of normal random variable.
     This transformation is useful for data that are normally distributed but need to be transformed to have
     higher kurtosis and skewness.
     """
+
     # https://stats.stackexchange.com/questions/43482/transformation-to-increase-kurtosis-and-skewness-of-normal-r-v
     def __init__(self, epsilon=0.1, delta=1.0):
         self.epsilon = epsilon

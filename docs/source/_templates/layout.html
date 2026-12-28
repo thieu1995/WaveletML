@@ -1,0 +1,10 @@
+{% extends "!layout.html" %}
+{% block sidebartitle %}
+  {{ super() }}
+  <nav aria-label="Documentation versions">
+    <strong>Version {{ release }}</strong><br>
+    {% for label, url in version_links %}
+      <a href="{{ pathto(url, 1) }}">{{ label }}</a>{% if not loop.last %} · {% endif %}
+    {% endfor %}
+  </nav>
+{% endblock %}
