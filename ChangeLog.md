@@ -4,6 +4,9 @@
 
 ### 🧠 Networks and model selection
 
+- Added `PrunedWnnClassifier` and `PrunedWnnRegressor` for full-batch warm-up, evolutionary
+  hidden-unit selection and compact fine-tuning. See [the pruning example](examples/exam_pruned.py).
+
 - Added `MemeticWnnClassifier` and `MemeticWnnRegressor` for joint layout and weight search,
   local SGD, a parameter-count penalty and final fine-tuning. See [the example](examples/exam_memetic.py).
 

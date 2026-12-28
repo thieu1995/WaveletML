@@ -20,12 +20,13 @@ from waveletml.models.custom_wnn import (
 from waveletml.models.gd_wnn import GdWnnClassifier, GdWnnRegressor
 from waveletml.models.mha_wnn import MhaWnnClassifier, MhaWnnRegressor
 from waveletml.models.search import MhaWnnSearchCV
-
 from waveletml.models.hybrid_wnn import HybridWnnClassifier, HybridWnnRegressor
-
 from waveletml.models.memetic_wnn import MemeticWnnClassifier, MemeticWnnRegressor
+from waveletml.models.pruned_wnn import PrunedWnnClassifier, PrunedWnnRegressor
 
 __all__ = [
+    "PrunedWnnClassifier",
+    "PrunedWnnRegressor",
     "MemeticWnnClassifier",
     "MemeticWnnRegressor",
     "HybridWnnClassifier",

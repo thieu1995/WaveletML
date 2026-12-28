@@ -87,3 +87,42 @@ For background, see the `memetic climber <https://people.idsia.ch/~juergen/Togel
 on learning topology and weights at different time scales and
 `Lamarckian evolution and the Baldwin effect <https://arxiv.org/abs/cs/0603004>`_.
 The padded representation and training schedule here are WaveletML design choices.
+
+Pruning between two gradient phases
+------------------------------------
+
+Use ``PrunedWnnClassifier`` or ``PrunedWnnRegressor`` when the deployment
+budget limits the number of hidden units. The estimator supports the
+weighted linear, product, summation, expansion and shortcut networks.
+It starts with ``size_hidden`` units and trains all of them for
+``warmup_epochs`` full-batch steps on CPU.
+
+MEALPY assigns a real score to each unit. Positive scores retain a unit.
+If the resulting count violates ``min_hidden`` or ``max_hidden``, the highest
+scores are kept up to the nearest allowed count. Set both limits to the
+same value for a fixed budget. The default upper limit allows the full
+network to survive.
+
+Candidate fitness is the masked validation loss plus ``complexity_penalty``
+times the fraction of units kept. When ``valid_rate=None``, the search uses
+training loss. Validation helps select the mask, so evaluate the final model
+on a separate test partition. As with other estimators, a pipeline fits
+preprocessing before the internal split. Use outer CV for an independent
+estimate that includes preprocessing.
+
+The selected network contains only the retained wavelets and their readout
+columns. Expansion units keep a block of columns, one per input feature.
+The linear shortcut and output bias are preserved. The final optimizer starts
+fresh from the transferred weights. It uses the same optimizer configuration
+as warm-up, with mini-batches and callbacks. Compare ``warmup_history_``,
+``search_history_`` and ``loss_train_`` to inspect the separate phases.
+
+.. literalinclude:: ../../../examples/exam_pruned.py
+   :language: python
+
+Related work includes `wavelet initialization by selection
+<https://www.neurones.espci.fr/Francais.Docs/dossier_recherche/Articles_PS/initialisation.pdf>`_
+and `evolutionary construction and pruning
+<https://www.sciencedirect.com/science/article/pii/S0925231212001154>`_.
+The pruning example demonstrates parameter reduction. Its accuracy on one
+split cannot establish an improvement over the original network.

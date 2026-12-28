@@ -57,3 +57,11 @@ Memetic training
 .. automodule:: waveletml.models.memetic_wnn
    :members:
    :show-inheritance:
+
+
+Structured pruning
+------------------
+
+.. automodule:: waveletml.models.pruned_wnn
+   :members:
+   :show-inheritance:
