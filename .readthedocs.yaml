@@ -8,6 +8,8 @@ build:
     post_checkout:
       - git fetch origin tag v0.1.0 tag v0.2.0
     pre_install:
+      # Resolve typing-extensions from PyPI before switching to the CPU wheel index.
+      - python -m pip install --upgrade pip typing-extensions
       - python -m pip install "torch>=2.0" --index-url https://download.pytorch.org/whl/cpu
 
 sphinx:
