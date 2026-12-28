@@ -4,6 +4,9 @@
 
 ### 🧠 Networks and model selection
 
+- Added `MemeticWnnClassifier` and `MemeticWnnRegressor` for joint layout and weight search,
+  local SGD, a parameter-count penalty and final fine-tuning. See [the example](examples/exam_memetic.py).
+
 - Added `HybridWnnClassifier` and `HybridWnnRegressor` for MEALPY weight initialization followed
   by PyTorch fine-tuning. The two stages share a training split. See [the hybrid guide](docs/source/pages/hybrid.rst).
 

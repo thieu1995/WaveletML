@@ -23,7 +23,11 @@ from waveletml.models.search import MhaWnnSearchCV
 
 from waveletml.models.hybrid_wnn import HybridWnnClassifier, HybridWnnRegressor
 
+from waveletml.models.memetic_wnn import MemeticWnnClassifier, MemeticWnnRegressor
+
 __all__ = [
+    "MemeticWnnClassifier",
+    "MemeticWnnRegressor",
     "HybridWnnClassifier",
     "HybridWnnRegressor",
     "MhaWnnSearchCV",

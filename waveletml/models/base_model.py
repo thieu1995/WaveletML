@@ -100,7 +100,7 @@ class BaseModel(BaseEstimator):
         self.loss_train_ = []
         return X, y
 
-    def _new_network(self):
+    def _new_network(self, *, hidden_dim=None):
         cls = self.wnn_type
         if cls is None:
             cls = custom_wnn.CustomWaveletWeightedLinearNetwork
@@ -114,7 +114,7 @@ class BaseModel(BaseEstimator):
             raise ValueError("wnn_type must name a concrete BaseCustomWNN subclass.")
         network = cls(
             input_dim=self.n_features_in_,
-            hidden_dim=self.size_hidden,
+            hidden_dim=self.size_hidden if hidden_dim is None else hidden_dim,
             output_dim=self.size_output_,
             wavelet_fn=self.wavelet_fn,
             act_output=None if self._classification else self.act_output,

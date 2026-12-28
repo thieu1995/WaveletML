@@ -49,3 +49,11 @@ Hybrid training
 .. automodule:: waveletml.models.hybrid_wnn
    :members:
    :show-inheritance:
+
+
+Memetic training
+----------------
+
+.. automodule:: waveletml.models.memetic_wnn
+   :members:
+   :show-inheritance:

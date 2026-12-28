@@ -46,3 +46,44 @@ each fold. Keep the final test rows out of both searches.
 A related study used GA initialization and gradient refinement for a
 `fuzzy wavelet network <https://doi.org/10.1155/2018/8241342>`_.
 WaveletML applies the two stages to its own network classes.
+
+Joint topology and weight search
+--------------------------------
+
+Choose ``MemeticWnnRegressor`` or ``MemeticWnnClassifier`` to evolve both the
+layout and initial weights in one search. The default network stacks wavelet
+projections. Set ``size_hidden=((8,), (12, 6), (12, 8, 4))`` to compare one,
+two and three hidden layers. For a single-layer architecture, use integer
+candidates, e.g. ``wnn_type=CustomWaveletShortcutNetwork, size_hidden=[4, 8]``.
+
+Each candidate starts with a layout index, followed by as many real coordinates
+as the largest network has parameters. The selected network uses only the
+prefix it needs. Larger networks therefore cost more memory even if rarely
+selected. Any vector bounds must match the largest parameter count.
+
+#. Decode the layout and load its weights into a private copy.
+#. Take ``local_steps`` full-batch SGD steps of size ``local_lr`` on training rows.
+#. Evaluate the locally trained network on the fixed validation split.
+   Minimize loss plus ``complexity_penalty * active_parameters / largest_parameter_count``.
+   Zero disables the penalty. Its units are those of the loss.
+#. Replay the winning vector's local updates, then fine-tune with the
+   requested PyTorch optimizer. Callbacks run during this final phase only.
+
+This is Baldwinian learning. Scores reflect local learning, while the
+population keeps the original candidate vectors. Compare
+``evolved_weights_``, ``initial_weights_`` and ``network_.get_weights()``
+to inspect the three stages. ``best_index_`` indexes both ``size_hidden``
+and ``parameter_counts_``. The search may visit only a subset of the layouts.
+
+Validation participates in selection, so report performance on unseen
+test rows. With ``valid_rate=None``, selection uses training loss. Use
+outer CV to evaluate the entire procedure. Use deterministic network
+layers so that replaying a candidate reproduces its local updates.
+
+.. literalinclude:: ../../../examples/exam_memetic.py
+   :language: python
+
+For background, see the `memetic climber <https://people.idsia.ch/~juergen/Togelius2008memetic.pdf>`_
+on learning topology and weights at different time scales and
+`Lamarckian evolution and the Baldwin effect <https://arxiv.org/abs/cs/0603004>`_.
+The padded representation and training schedule here are WaveletML design choices.
