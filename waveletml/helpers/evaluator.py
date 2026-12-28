@@ -48,26 +48,13 @@ def get_metrics(problem, y_true, y_pred, metrics=None, testcase="test"):
     Raises:
         ValueError: If the `metrics` parameter is not a list or dictionary.
     """
-    if problem == "regression":
-        evaluator = RegressionMetric(y_true, y_pred)
-        paras = [
-            {},
-        ] * len(
-            metrics
-        )  # Create empty parameter lists for metrics
-    else:
-        evaluator = ClassificationMetric(y_true, y_pred)
-        paras = [
-            {"average": "weighted"},
-        ] * len(
-            metrics
-        )  # Set default parameters for classification metrics
-    if type(metrics) is dict:
-        result = evaluator.get_metrics_by_dict(metrics)  # Calculate metrics using a dictionary
-    elif type(metrics) in (tuple, list):
-        result = evaluator.get_metrics_by_list_names(
-            metrics, paras
-        )  # Calculate metrics using a list of names and parameters
+    if metrics is None:
+        metrics = ("MSE", "MAE") if problem == "regression" else ("AS", "RS")
+    evaluator = (RegressionMetric if problem == "regression" else ClassificationMetric)(y_true, y_pred)
+    if isinstance(metrics, dict):
+        result = evaluator.get_metrics_by_dict(metrics)
+    elif isinstance(metrics, (tuple, list)):
+        result = {name: metric_value(evaluator, name) for name in metrics}
     else:
         raise ValueError("metrics parameter should be a list or dict")
     final_result = {}
@@ -112,6 +99,15 @@ def get_all_classification_metrics():
     return dict_results
 
 
+def metric_value(evaluator, name):
+    """Use support-weighted averages for multiclass label metrics."""
+    options = {}
+    if isinstance(evaluator, ClassificationMetric) and name not in PROBABILITY_METRICS:
+        if np.unique(np.concatenate((np.ravel(evaluator.y_true), np.ravel(evaluator.y_pred)))).size > 2:
+            options["average"] = "weighted"
+    return evaluator.get_metric_by_name(name, options)[name]
+
+
 def _score(estimator, X, y, *, metric, name, sign):
     if metric is ClassificationMetric and name in PROBABILITY_METRICS:
         encoder = LabelEncoder().fit(estimator.classes_)
@@ -119,7 +115,7 @@ def _score(estimator, X, y, *, metric, name, sign):
         prediction = estimator.predict_proba(X)
     else:
         prediction = estimator.predict(X)
-    value = metric(np.asarray(y), prediction).get_metric_by_name(name)[name]
+    value = metric_value(metric(np.asarray(y), prediction), name)
     return sign * float(np.mean(value))
 
 

@@ -12,6 +12,7 @@ from waveletml.helpers.evaluator import (
     get_all_regression_metrics,
     get_all_classification_metrics,
     PROBABILITY_METRICS,
+    metric_value,
 )
 from waveletml.models.base_model import BaseModel, WnnClassifierMixin, WnnRegressorMixin, probabilities
 
@@ -52,7 +53,7 @@ class _Fitness:
             evaluator = ClassificationMetric(self.y, pred)
         else:
             evaluator = RegressionMetric(self.y, output.numpy())
-        return float(np.mean(evaluator.get_metric_by_name(self.metric)[self.metric]))
+        return float(np.mean(metric_value(evaluator, self.metric)))
 
 
 class BaseMhaWnnModel(BaseModel):

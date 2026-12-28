@@ -123,3 +123,13 @@ def test_data():
     assert Data.scale([[1, 2]])[0].shape == (1, 2)
     with pytest.raises(ValueError):
         DataTransformer(["minmax", "standard"], [{}]).fit(X)
+
+
+def test_multiclass_metrics():
+    from sklearn.metrics import f1_score
+
+    y = np.arange(len(X)) % 3
+    model = MhaWnnClassifier(obj_name="F1S", optim_params=BUDGET, verbose=False).fit(X, y)
+    expected = f1_score(y, model.predict(X), average="weighted")
+    assert model.loss_train[-1] == pytest.approx(expected)
+    assert model.scores(X, y, ["F1S"])["F1S"] == pytest.approx(expected)

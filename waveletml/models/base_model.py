@@ -12,7 +12,7 @@ from sklearn.utils.multiclass import check_classification_targets
 from sklearn.utils.validation import check_is_fitted
 from permetrics import RegressionMetric, ClassificationMetric
 from waveletml.models import custom_wnn
-from waveletml.helpers.evaluator import PROBABILITY_METRICS
+from waveletml.helpers.evaluator import PROBABILITY_METRICS, metric_value
 
 try:
     from sklearn.utils.validation import validate_data
@@ -115,12 +115,16 @@ class BaseModel(BaseEstimator):
             encoder = self.encoder_ if hasattr(self, "encoder_") else LabelEncoder().fit(y_true)
             y_true = encoder.transform(y_true)
             return {
-                name: ClassificationMetric(
-                    y_true, y_pred if name in PROBABILITY_METRICS else np.argmax(y_pred, axis=1)
-                ).get_metric_by_name(name)[name]
+                name: metric_value(
+                    ClassificationMetric(
+                        y_true, y_pred if name in PROBABILITY_METRICS else np.argmax(y_pred, axis=1)
+                    ),
+                    name,
+                )
                 for name in names
             }
-        return self.metric_class(np.asarray(y_true), np.asarray(y_pred)).get_metrics_by_list_names(names)
+        evaluator = self.metric_class(np.asarray(y_true), np.asarray(y_pred))
+        return {name: metric_value(evaluator, name) for name in names}
 
     def scores(self, X, y, list_metrics=None):
         """Evaluate multiple metrics, automatically selecting probabilities when required."""
