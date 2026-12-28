@@ -310,3 +310,21 @@ class CustomWaveletExpansionNetwork(BaseCustomWNN):
         out = self.output_layer(h)
         out = self.act_out(out)
         return out
+
+
+class CustomWaveletShortcutNetwork(BaseCustomWNN):
+    """Combine multidimensional product wavelets with a direct linear input path.
+
+    The output bias belongs to the wavelet readout. The shortcut has no bias.
+    Both paths are summed before applying the output activation.
+    """
+
+    def __init__(self, input_dim, hidden_dim, output_dim, wavelet_fn="morlet", act_output=None, seed=None):
+        super().__init__(input_dim, hidden_dim, output_dim, wavelet_fn, act_output, seed)
+        with seeded_initialization(seed):
+            self.wavelet_layer = WaveletProductLayer(input_dim, hidden_dim, self.wavelet_fn)
+            self.output_layer = nn.Linear(hidden_dim, output_dim)
+            self.shortcut = nn.Linear(input_dim, output_dim, bias=False)
+
+    def forward(self, x):
+        return self.act_out(self.output_layer(self.wavelet_layer(x)) + self.shortcut(x))
