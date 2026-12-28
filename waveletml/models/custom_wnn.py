@@ -328,3 +328,30 @@ class CustomWaveletShortcutNetwork(BaseCustomWNN):
 
     def forward(self, x):
         return self.act_out(self.output_layer(self.wavelet_layer(x)) + self.shortcut(x))
+
+
+class CustomWaveletDeepNetwork(BaseCustomWNN):
+    """Stack trainable wavelet projections with independent translations and dilations.
+
+    An integer creates two equal-width hidden layers. A sequence sets the width
+    of every hidden layer. Input weights are scaled by inverse square root of
+    fan-in to limit saturation of the localized activations at initialization.
+    """
+
+    def __init__(self, input_dim, hidden_dim, output_dim, wavelet_fn="morlet", act_output=None, seed=None):
+        super().__init__(input_dim, hidden_dim, output_dim, wavelet_fn, act_output, seed)
+        widths = (hidden_dim,) * 2 if isinstance(hidden_dim, (int, np.integer)) else tuple(hidden_dim)
+        if not widths or any(not isinstance(n, (int, np.integer)) or n <= 0 for n in widths):
+            raise ValueError("Provide positive hidden layer widths.")
+        with seeded_initialization(seed), torch.no_grad():
+            layers = []
+            for width in widths:
+                layer = WaveletWeightedLinearLayer(input_dim, width, self.wavelet_fn)
+                layer.weights.div_(input_dim**0.5)
+                layers.append(layer)
+                input_dim = width
+            self.hidden_layers = nn.Sequential(*layers)
+            self.output_layer = nn.Linear(input_dim, output_dim)
+
+    def forward(self, x):
+        return self.act_out(self.output_layer(self.hidden_layers(x)))

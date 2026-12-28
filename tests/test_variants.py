@@ -1,7 +1,7 @@
 import numpy as np
 import torch
 
-from waveletml import CustomWaveletShortcutNetwork, GdWnnRegressor, MhaWnnClassifier
+from waveletml import CustomWaveletDeepNetwork, CustomWaveletShortcutNetwork, GdWnnRegressor, MhaWnnClassifier
 
 
 def test_shortcut_formula():
@@ -24,3 +24,22 @@ def test_shortcut_estimators():
     assert reg.network_.shortcut.weight.grad.abs().sum() > 0
     clf = MhaWnnClassifier(optim_params={"epoch": 1, "pop_size": 5}, **params).fit(x, x[:, 0] > 0)
     assert clf.predict_proba(x).shape == (30, 2)
+
+
+def test_deep_topology_and_weights():
+    x = np.random.default_rng(42).normal(size=(30, 2))
+    reg = GdWnnRegressor(wnn_type=CustomWaveletDeepNetwork, size_hidden=(6, 4, 3), epochs=2, verbose=False)
+    reg.fit(x, x)
+    net = reg.network_
+    assert [layer.weights.shape for layer in net.hidden_layers] == [(6, 2), (4, 6), (3, 4)]
+    assert all(layer.scales.grad.abs().sum() > 0 for layer in net.hidden_layers)
+    replica = CustomWaveletDeepNetwork(2, (6, 4, 3), 2)
+    replica.set_weights(net.get_weights())
+    np.testing.assert_allclose(replica(torch.Tensor(x)).detach().numpy(), reg.predict(x))
+    clf = MhaWnnClassifier(
+        wnn_type="CustomWaveletDeepNetwork",
+        size_hidden=3,
+        optim_params={"epoch": 1, "pop_size": 5},
+        verbose=False,
+    ).fit(x, x[:, 0] > 0)
+    assert len(clf.network_.hidden_layers) == 2

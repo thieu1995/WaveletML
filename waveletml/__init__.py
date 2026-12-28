@@ -10,6 +10,7 @@ from waveletml.helpers.callbacks import ModelCheckpointCallback, EarlyStoppingCa
 from waveletml.helpers.data_preparer import Data, DataTransformer
 from waveletml.models.custom_wnn import (
     BaseCustomWNN,
+    CustomWaveletDeepNetwork,
     CustomWaveletShortcutNetwork,
     CustomWaveletWeightedLinearNetwork,
     CustomWaveletProductNetwork,
@@ -26,6 +27,7 @@ __all__ = [
     "Data",
     "DataTransformer",
     "BaseCustomWNN",
+    "CustomWaveletDeepNetwork",
     "CustomWaveletShortcutNetwork",
     "CustomWaveletWeightedLinearNetwork",
     "CustomWaveletProductNetwork",
