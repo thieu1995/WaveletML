@@ -1,19 +1,30 @@
 #!/usr/bin/env python
 # Created by "Thieu" at 03:51, 19/05/2025 ----------%
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
+#       Email: nguyenthieu2102@gmail.com            %
+#       Github: https://github.com/thieu1995        %
 # --------------------------------------------------%
 
 import torch
 
 
 class BaseCallback:
-    def on_epoch_begin(self, epoch, logs=None): pass
-    def on_epoch_end(self, epoch, logs=None): pass
-    def on_batch_begin(self, batch, logs=None): pass
-    def on_batch_end(self, batch, logs=None): pass
-    def on_train_begin(self, logs=None): pass
-    def on_train_end(self, logs=None): pass
+    def on_epoch_begin(self, epoch, logs=None):
+        pass
+
+    def on_epoch_end(self, epoch, logs=None):
+        pass
+
+    def on_batch_begin(self, batch, logs=None):
+        pass
+
+    def on_batch_end(self, batch, logs=None):
+        pass
+
+    def on_train_begin(self, logs=None):
+        pass
+
+    def on_train_end(self, logs=None):
+        pass
 
 
 class PrintLossCallback(BaseCallback):
@@ -29,7 +40,7 @@ class EarlyStoppingCallback(BaseCallback):
         self.patience = patience
         self.min_delta = min_delta
         self.monitor = monitor
-        self.best_score = float('inf')
+        self.best_score = float("inf")
         self.counter = 0
         self.stop_training = False
 
@@ -52,14 +63,15 @@ class ModelCheckpointCallback(BaseCallback):
         self.save_path = save_path
         self.monitor = monitor
         self.mode = mode
-        self.best_score = float('inf') if mode == "min" else -float('inf')
+        self.best_score = float("inf") if mode == "min" else -float("inf")
 
     def on_epoch_end(self, epoch, logs=None):
         score = logs.get(self.monitor)
         if score is None:
             return
-        if (self.mode == "min" and score < self.best_score) or \
-           (self.mode == "max" and score > self.best_score):
+        if (self.mode == "min" and score < self.best_score) or (
+            self.mode == "max" and score > self.best_score
+        ):
             self.best_score = score
             torch.save(logs["model_state_dict"], self.save_path)
             print(f"Saved model at epoch {epoch+1} with {self.monitor}: {score:.4f}")

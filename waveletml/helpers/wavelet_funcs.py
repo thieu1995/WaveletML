@@ -1,11 +1,10 @@
 #!/usr/bin/env python
 # Created by "Thieu" at 03:52, 19/05/2025 ----------%
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
+#       Email: nguyenthieu2102@gmail.com            %
+#       Github: https://github.com/thieu1995        %
 # --------------------------------------------------%
 
 import torch
-import torch.nn.functional as F
 
 
 def morlet(x):
@@ -44,4 +43,9 @@ def haar(x):
     Returns:
         torch.Tensor: Output tensor after applying the Haar wavelet function.
     """
-    return torch.where((x >= -0.5) & (x < 0.5), torch.ones_like(x), torch.zeros_like(x))
+    left = (x >= -0.5) & (x < 0)
+    right = (x >= 0) & (x < 0.5)
+    return left.to(x.dtype) - right.to(x.dtype)
+
+
+db1 = haar

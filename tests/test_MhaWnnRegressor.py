@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 # Created by "Thieu" at 10:35, 25/05/2025 ----------%
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
+#       Email: nguyenthieu2102@gmail.com            %
+#       Github: https://github.com/thieu1995        %
 # --------------------------------------------------%
 
 import pytest
@@ -19,17 +19,17 @@ def test_single_output_regression_fit_predict_score():
         optim_params={"epoch": 25, "pop_size": 20},
         obj_name="R2",  # R2 Score
         seed=42,
-        verbose=False
+        verbose=False,
     )
 
     model.fit(X, y)
     y_pred = model.predict(X)
-    assert y_pred.shape == (X.shape[0], 1) or y_pred.shape == (X.shape[0],)
+    assert y_pred.shape == y.shape
     assert isinstance(y_pred, np.ndarray)
 
     score = model.score(X, y)
     assert isinstance(score, float)
-    assert -1 <= score <= 1
+    assert np.isfinite(score) and score <= 1
 
 
 def test_multi_output_regression_fit_predict():
@@ -40,7 +40,7 @@ def test_multi_output_regression_fit_predict():
         optim="OriginalPSO",
         optim_params={"epoch": 25, "pop_size": 20},
         obj_name="RMSE",  # Root Mean Squared Error
-        verbose=False
+        verbose=False,
     )
 
     model.fit(X, y)
@@ -57,10 +57,13 @@ def test_invalid_obj_name_raises_error():
         optim="OriginalDE",
         optim_params={"epoch": 25, "pop_size": 20},
         obj_name="INVALID_METRIC",
-        verbose=False
+        verbose=False,
     )
 
-    with pytest.raises(ValueError, match="obj_name is not supported. Please check the library: permetrics to see the supported objective function."):
+    with pytest.raises(
+        ValueError,
+        match="obj_name is not supported. Please check the library: permetrics to see the supported objective function.",
+    ):
         model.fit(X, y)
 
 
@@ -75,7 +78,7 @@ def test_score_consistency_with_r2_score():
         optim_params={"epoch": 25, "pop_size": 20},
         obj_name="R2",
         seed=1,
-        verbose=False
+        verbose=False,
     )
 
     model.fit(X, y)

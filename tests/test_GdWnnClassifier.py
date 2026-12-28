@@ -1,10 +1,11 @@
 #!/usr/bin/env python
 # Created by "Thieu" at 10:29, 25/05/2025 ----------%
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
+#       Email: nguyenthieu2102@gmail.com            %
+#       Github: https://github.com/thieu1995        %
 # --------------------------------------------------%
 
 import pytest
+import torch
 import numpy as np
 from sklearn.datasets import make_classification
 from sklearn.model_selection import train_test_split
@@ -14,8 +15,9 @@ from waveletml import GdWnnClassifier
 @pytest.mark.parametrize("n_classes", [2, 3])
 def test_fit_predict_score(n_classes):
     # Create synthetic classification dataset
-    X, y = make_classification(n_samples=200, n_features=5, n_informative=3,
-                               n_classes=n_classes, random_state=42)
+    X, y = make_classification(
+        n_samples=200, n_features=5, n_informative=3, n_classes=n_classes, random_state=42
+    )
 
     # Split into train/test
     X_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.3, random_state=42)
@@ -34,10 +36,8 @@ def test_fit_predict_score(n_classes):
     # Predict probabilities
     y_proba = model.predict_proba(X_test)
     assert y_proba.shape[0] == X_test.shape[0]
-    if n_classes == 2:
-        assert y_proba.shape[1] == 1 or len(y_proba.shape) == 1
-    else:
-        assert y_proba.shape[1] == n_classes
+    assert y_proba.shape[1] == n_classes
+    np.testing.assert_allclose(y_proba.sum(axis=1), 1, atol=1e-6)
 
     # Check accuracy score
     score = model.score(X_test, y_test)
@@ -52,9 +52,10 @@ def test_invalid_valid_rate():
         model.fit(X, y)
 
 
-def test_invalid_device():
+def test_invalid_device(monkeypatch):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
     with pytest.raises(ValueError, match="GPU is not available"):
-        GdWnnClassifier(device="gpu")  # Force failure if CUDA is not available
+        GdWnnClassifier(device="gpu", valid_rate=None).fit([[1], [2]], [0, 1])
 
 
 def test_metrics_output():

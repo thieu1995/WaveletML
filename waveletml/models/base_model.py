@@ -1,118 +1,131 @@
-#!/usr/bin/env python
-# Created by "Thieu" at 21:45, 20/05/2025 ----------%                                                                               
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
-# --------------------------------------------------%
+"""Shared sklearn validation, prediction, evaluation and persistence."""
 
-import inspect
 import pickle
-import pprint
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
-from sklearn.base import BaseEstimator
+import torch
+from sklearn.base import BaseEstimator, ClassifierMixin, RegressorMixin
+from sklearn.preprocessing import LabelEncoder
+from sklearn.utils.multiclass import check_classification_targets
+from sklearn.utils.validation import check_is_fitted
 from permetrics import RegressionMetric, ClassificationMetric
+from waveletml.models import custom_wnn
+from waveletml.helpers.evaluator import PROBABILITY_METRICS
+
+try:
+    from sklearn.utils.validation import validate_data
+except ImportError:  # scikit-learn < 1.6
+
+    def validate_data(estimator, *args, **kwargs):
+        return estimator._validate_data(*args, **kwargs)
+
+
+def probabilities(logits):
+    """Convert network logits to sklearn column order."""
+    if logits.shape[1] == 1:
+        positive = logits.sigmoid()
+        return torch.cat((1 - positive, positive), dim=1)
+    return logits.softmax(dim=1)
 
 
 class BaseModel(BaseEstimator):
-    """
-    Base class for all models
-    """
+    """Common interface for WaveletML estimators."""
 
-    def __init__(self):
-        self.loss_train = None
-
-    def __repr__(self, **kwargs):
-        """Pretty-print parameters like scikit-learn's Estimator."""
-        param_order = list(inspect.signature(self.__init__).parameters.keys())
-        param_dict = {k: getattr(self, k) for k in param_order}
-
-        param_str = ", ".join(f"{k}={repr(v)}" for k, v in param_dict.items())
-        if len(param_str) <= 80:
-            return f"{self.__class__.__name__}({param_str})"
+    def _prepare(self, X, y):
+        if hasattr(self, "network_"):
+            del self.network_
+        if self._classification and np.asarray(y).ndim == 2 and np.shape(y)[1] > 1:
+            y = np.asarray(y)
+            if not (np.isin(y, [0, 1]).all() and (y.sum(axis=1) == 1).all()):
+                raise ValueError("Expected labels or a one-hot matrix.")
+            y = y.argmax(axis=1)
+        X, y = validate_data(
+            self,
+            X,
+            y,
+            dtype=np.float32,
+            multi_output=not self._classification,
+            y_numeric=not self._classification,
+        )
+        self.size_input = self.n_features_in_
+        if self._classification:
+            check_classification_targets(y)
+            self.encoder_ = LabelEncoder().fit(y)
+            self.classes_ = self.encoder_.classes_
+            if len(self.classes_) < 2:
+                raise ValueError("Training requires at least two classes.")
+            y = self.encoder_.transform(y)
+            self.size_output = 1 if len(self.classes_) == 2 else len(self.classes_)
+            self.task = "binary_classification" if self.size_output == 1 else "classification"
+            if self.act_output not in (
+                None,
+                "None",
+                "Identity",
+                "Sigmoid" if self.size_output == 1 else "Softmax",
+            ):
+                raise ValueError(
+                    "Use act_output=None for classification. Probability conversion is automatic."
+                )
         else:
-            formatted_params = ",\n  ".join(f"{k}={pprint.pformat(v)}" for k, v in param_dict.items())
-            return f"{self.__class__.__name__}(\n  {formatted_params}\n)"
+            self.size_output = 1 if y.ndim == 1 else y.shape[1]
+            self.task = "regression" if self.size_output == 1 else "multi_regression"
+            self._flat_target = y.ndim == 1
+        self.loss_train = []
+        return X, y
 
-    def fit(self, X, y):
-        """
-        Fit the model to the training data.
-        """
-        raise NotImplementedError("fit method not implemented")
+    def _new_network(self):
+        cls = self.wnn_type
+        if cls is None:
+            cls = custom_wnn.CustomWaveletWeightedLinearNetwork
+        if isinstance(cls, str):
+            cls = getattr(custom_wnn, cls, None)
+        if (
+            not isinstance(cls, type)
+            or not issubclass(cls, custom_wnn.BaseCustomWNN)
+            or cls is custom_wnn.BaseCustomWNN
+        ):
+            raise ValueError("wnn_type must name a concrete BaseCustomWNN subclass.")
+        self.wnn_model = cls
+        return cls(
+            input_dim=self.size_input,
+            hidden_dim=self.size_hidden,
+            output_dim=self.size_output,
+            wavelet_fn=self.wavelet_fn,
+            act_output=None if self._classification else self.act_output,
+            seed=self.seed,
+        )
 
-    def predict(self, X):
-        """
-        Predict using the trained model.
-        """
-        raise NotImplementedError("predict method not implemented")
+    def __sklearn_is_fitted__(self):
+        return hasattr(self, "network_")
 
-    def score(self, X, y):
-        """
-        Evaluate the model's performance on the given data.
-        """
-        raise NotImplementedError("score method not implemented")
-
-    def _evaluate_reg(self, y_true, y_pred, list_metrics=("MSE", "MAE")):
-        """
-        Evaluate regression performance metrics.
-
-        Parameters
-        ----------
-        y_true : array-like
-            True target values.
-        y_pred : array-like
-            Predicted values.
-        list_metrics : tuple of str, list of str
-            List of metrics for evaluation (e.g., "MSE" and "MAE").
-
-        Returns
-        -------
-        dict
-            Dictionary of calculated metric values.
-        """
-        rm = RegressionMetric(y_true=y_true, y_pred=y_pred)
-        return rm.get_metrics_by_list_names(list_metrics)
-
-    def _evaluate_cls(self, y_true, y_pred, list_metrics=("AS", "RS")):
-        """
-        Evaluate classification performance metrics.
-
-        Parameters
-        ----------
-        y_true : array-like
-            True target values.
-        y_pred : array-like
-            Predicted labels.
-        list_metrics : tuple of str, list of str
-            List of metrics for evaluation (e.g., "AS" and "RS").
-
-        Returns
-        -------
-        dict
-            Dictionary of calculated metric values.
-        """
-        cm = ClassificationMetric(y_true, y_pred)
-        return cm.get_metrics_by_list_names(list_metrics)
+    @torch.no_grad()
+    def _output(self, X):
+        check_is_fitted(self, "network_")
+        X = validate_data(self, X, reset=False, dtype=np.float32)
+        self.network_.eval()
+        device = next(self.network_.parameters()).device
+        return self.network_(torch.tensor(X, device=device)).cpu()
 
     def evaluate(self, y_true, y_pred, list_metrics=None):
-        """
-        Evaluate the model using specified metrics.
+        """Evaluate supplied labels, probabilities or regression predictions with PerMetrics."""
+        names = self._defaults if list_metrics is None else list_metrics
+        if self._classification and np.asarray(y_pred).ndim == 2 and np.shape(y_pred)[1] > 1:
+            encoder = self.encoder_ if hasattr(self, "encoder_") else LabelEncoder().fit(y_true)
+            y_true = encoder.transform(y_true)
+            return {
+                name: ClassificationMetric(
+                    y_true, y_pred if name in PROBABILITY_METRICS else np.argmax(y_pred, axis=1)
+                ).get_metric_by_name(name)[name]
+                for name in names
+            }
+        return self.metric_class(np.asarray(y_true), np.asarray(y_pred)).get_metrics_by_list_names(names)
 
-        Parameters
-        ----------
-        y_true : array-like
-            True target values.
-        y_pred : array-like
-            Model's predicted values.
-        list_metrics : list of str, optional
-            Names of metrics for evaluation (e.g., "MSE", "MAE").
-
-        Returns
-        -------
-        dict
-            Evaluation metrics and their values.
-        """
-        pass
+    def scores(self, X, y, list_metrics=None):
+        """Evaluate multiple metrics, automatically selecting probabilities when required."""
+        pred = self.predict_proba(X) if self._classification else self.predict(X)
+        return self.evaluate(y, pred, list_metrics)
 
     def save_training_loss(self, save_path="history", filename="loss.csv"):
         """
@@ -126,14 +139,15 @@ class BaseModel(BaseEstimator):
             Filename for saving loss history (default: "loss.csv").
         """
         Path(save_path).mkdir(parents=True, exist_ok=True)
-        if self.loss_train is None:
+        if getattr(self, "loss_train", None) is None:
             print(f"{self.__class__.__name__} model doesn't have training loss!")
         else:
             data = {"epoch": list(range(1, len(self.loss_train) + 1)), "loss": self.loss_train}
             pd.DataFrame(data).to_csv(f"{save_path}/{filename}", index=False)
 
-    def save_evaluation_metrics(self, y_true, y_pred, list_metrics=("RMSE", "MAE"),
-                                save_path="history", filename="metrics.csv"):
+    def save_evaluation_metrics(
+        self, y_true, y_pred, list_metrics=None, save_path="history", filename="metrics.csv"
+    ):
         """
         Save evaluation metrics to a CSV file.
 
@@ -144,7 +158,7 @@ class BaseModel(BaseEstimator):
         y_pred : array-like
             Model predictions.
         list_metrics : list of str, optional
-            Metrics for evaluation (default: ("RMSE", "MAE")).
+            Metrics for evaluation (defaults depend on task).
         save_path : str, optional
             Path to save the file (default: "history").
         filename : str, optional
@@ -152,7 +166,7 @@ class BaseModel(BaseEstimator):
         """
         Path(save_path).mkdir(parents=True, exist_ok=True)
         results = self.evaluate(y_true, y_pred, list_metrics)
-        df = pd.DataFrame.from_dict(results, orient='index').T
+        df = pd.DataFrame.from_dict(results, orient="index").T
         df.to_csv(f"{save_path}/{filename}", index=False)
 
     def save_y_predicted(self, X, y_true, save_path="history", filename="y_predicted.csv"):
@@ -172,7 +186,11 @@ class BaseModel(BaseEstimator):
         """
         Path(save_path).mkdir(parents=True, exist_ok=True)
         y_pred = self.predict(X)
-        data = {"y_true": np.squeeze(np.asarray(y_true)), "y_pred": np.squeeze(np.asarray(y_pred))}
+        data = {}
+        for prefix, values in (("y_true", y_true), ("y_pred", y_pred)):
+            columns = np.asarray(values).reshape(len(y_pred), -1)
+            for i, col in enumerate(columns.T):
+                data[prefix if columns.shape[1] == 1 else f"{prefix}_{i}"] = col
         pd.DataFrame(data).to_csv(f"{save_path}/{filename}", index=False)
 
     def save_model(self, save_path="history", filename="model.pkl"):
@@ -189,7 +207,7 @@ class BaseModel(BaseEstimator):
         Path(save_path).mkdir(parents=True, exist_ok=True)
         if filename[-4:] != ".pkl":
             filename += ".pkl"
-        pickle.dump(self, open(f"{save_path}/{filename}", 'wb'))
+        pickle.dump(self, open(f"{save_path}/{filename}", "wb"))
 
     @staticmethod
     def load_model(load_path="history", filename="model.pkl"):
@@ -205,9 +223,38 @@ class BaseModel(BaseEstimator):
 
         Returns
         -------
-        BaseMlp
+        BaseModel
             The loaded model.
         """
         if filename[-4:] != ".pkl":
             filename += ".pkl"
-        return pickle.load(open(f"{load_path}/{filename}", 'rb'))
+        return pickle.load(open(f"{load_path}/{filename}", "rb"))
+
+
+class WnnClassifierMixin(ClassifierMixin):
+    _classification = True
+    _defaults = ("AS", "RS")
+    metric_class = ClassificationMetric
+
+    def predict_proba(self, X):
+        """Return one probability per class in classes_ order."""
+        logits = self._output(X)
+        if self.task not in ("classification", "binary_classification"):
+            raise ValueError("predict_proba is only available for classification tasks.")
+        return probabilities(logits).numpy()
+
+    def predict(self, X):
+        """Return predictions in the original label space."""
+        indices = self.predict_proba(X).argmax(axis=1)
+        return self.classes_[indices]
+
+
+class WnnRegressorMixin(RegressorMixin):
+    _classification = False
+    _defaults = ("MSE", "MAE")
+    metric_class = RegressionMetric
+
+    def predict(self, X):
+        """Return predictions with the same target rank as in fit."""
+        pred = self._output(X).numpy()
+        return pred.ravel() if self._flat_target else pred

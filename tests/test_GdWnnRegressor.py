@@ -1,10 +1,11 @@
 #!/usr/bin/env python
 # Created by "Thieu" at 10:31, 25/05/2025 ----------%
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
+#       Email: nguyenthieu2102@gmail.com            %
+#       Github: https://github.com/thieu1995        %
 # --------------------------------------------------%
 
 import pytest
+import torch
 import numpy as np
 from sklearn.datasets import make_regression
 from sklearn.model_selection import train_test_split
@@ -24,12 +25,12 @@ def test_fit_predict_score_regression():
 
     # Predict
     y_pred = model.predict(X_test)
-    assert y_pred.shape == (X_test.shape[0], 1)
+    assert y_pred.shape == y_test.shape
 
     # Score
     score = model.score(X_test, y_test)
     assert isinstance(score, float)
-    assert -1.0 <= score <= 1.0  # R² score range
+    assert np.isfinite(score) and score <= 1.0
 
     # Scores (evaluate)
     result = model.scores(X_test, y_test)
@@ -39,8 +40,9 @@ def test_fit_predict_score_regression():
 
 def test_multi_target_regression():
     # Generate synthetic multi-output regression data
-    X = np.random.rand(100, 5)
-    y = np.random.rand(100, 3)
+    rng = np.random.default_rng(42)
+    X = rng.random((100, 5))
+    y = rng.random((100, 3))
 
     model = GdWnnRegressor(epochs=5, batch_size=16, seed=0, verbose=False)
     model.fit(X, y)
@@ -56,6 +58,7 @@ def test_invalid_valid_rate_regressor():
         model.fit(X, y)
 
 
-def test_invalid_device_regressor():
+def test_invalid_device_regressor(monkeypatch):
+    monkeypatch.setattr(torch.cuda, "is_available", lambda: False)
     with pytest.raises(ValueError, match="GPU is not available"):
-        GdWnnRegressor(device="gpu")  # Force GPU failure if not available
+        GdWnnRegressor(device="gpu", valid_rate=None).fit([[1], [2]], [0, 1])

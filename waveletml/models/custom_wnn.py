@@ -1,15 +1,32 @@
 #!/usr/bin/env python
 # Created by "Thieu" at 15:45, 22/05/2025 ----------%
-#       Email: nguyenthieu2102@gmail.com            %                                                    
-#       Github: https://github.com/thieu1995        %                         
+#       Email: nguyenthieu2102@gmail.com            %
+#       Github: https://github.com/thieu1995        %
 # --------------------------------------------------%
 
+from contextlib import contextmanager
+from threading import RLock
 import numpy as np
 import torch
 import torch.nn as nn
 from waveletml.helpers import wavelet_funcs as wf
-from waveletml.helpers.wavelet_layers import (WaveletWeightedLinearLayer, WaveletProductLayer,
-                                              WaveletSummationLayer, WaveletExpansionLayer)
+from waveletml.helpers.wavelet_layers import (
+    WaveletWeightedLinearLayer,
+    WaveletProductLayer,
+    WaveletSummationLayer,
+    WaveletExpansionLayer,
+)
+
+_INIT_LOCK = RLock()
+
+
+@contextmanager
+def seeded_initialization(seed):
+    """Keep CPU layer initialization reproducible across concurrent WaveletML fits."""
+    with _INIT_LOCK, torch.random.fork_rng(devices=[], enabled=seed is not None):
+        if seed is not None:
+            torch.random.default_generator.manual_seed(int(seed))
+        yield
 
 
 class BaseCustomWNN(nn.Module):
@@ -17,16 +34,38 @@ class BaseCustomWNN(nn.Module):
     Base class for custom wavelet neural networks.
     This class is not meant to be used directly.
     """
-    SUPPORTED_WAVELETS = [
-        "morlet", "mexican_hat", "haar", "db1", "db2", "sym2", "coif1",
-        "bior1.3", "bior1.5", "rbio1.3", "rbio1.5", "dmey", "cmor",
-    ]
+
+    SUPPORTED_WAVELETS = ("morlet", "mexican_hat", "haar", "db1")
     SUPPORTED_ACTIVATIONS = [
-        "Threshold", "ReLU", "RReLU", "Hardtanh", "ReLU6",
-        "Sigmoid", "Hardsigmoid", "Tanh", "SiLU", "Mish", "Hardswish", "ELU",
-        "CELU", "SELU", "GLU", "GELU", "Hardshrink", "LeakyReLU",
-        "LogSigmoid", "Softplus", "Softshrink", "MultiheadAttention", "PReLU",
-        "Softsign", "Tanhshrink", "Softmin", "Softmax", "Softmax2d", "LogSoftmax",
+        "Threshold",
+        "ReLU",
+        "RReLU",
+        "Hardtanh",
+        "ReLU6",
+        "Sigmoid",
+        "Hardsigmoid",
+        "Tanh",
+        "SiLU",
+        "Mish",
+        "Hardswish",
+        "ELU",
+        "CELU",
+        "SELU",
+        "GLU",
+        "GELU",
+        "Hardshrink",
+        "LeakyReLU",
+        "LogSigmoid",
+        "Softplus",
+        "Softshrink",
+        "MultiheadAttention",
+        "PReLU",
+        "Softsign",
+        "Tanhshrink",
+        "Softmin",
+        "Softmax",
+        "Softmax2d",
+        "LogSoftmax",
     ]
 
     def __init__(self, input_dim, hidden_dim, output_dim, wavelet_fn="morlet", act_output=None, seed=None):
@@ -35,10 +74,10 @@ class BaseCustomWNN(nn.Module):
         self.hidden_dim = hidden_dim
         self.output_dim = output_dim
 
-        if seed is not None:
-            torch.manual_seed(seed)
-            if torch.cuda.is_available():
-                torch.cuda.manual_seed_all(seed)
+        if wavelet_fn not in self.SUPPORTED_WAVELETS:
+            raise ValueError(f"Unknown wavelet_fn. Choose from {self.SUPPORTED_WAVELETS}")
+        if act_output == "Identity":
+            act_output = None
 
         # Determine activation for the output layer based on the task
         if act_output is None or act_output == "None":
@@ -48,7 +87,7 @@ class BaseCustomWNN(nn.Module):
         else:
             self.act_out = getattr(nn.modules.activation, act_output)()
 
-        self.wavelet_fn = getattr(wf, wavelet_fn) if wavelet_fn in self.SUPPORTED_WAVELETS else None
+        self.wavelet_fn = getattr(wf, wavelet_fn)
 
     def forward(self, x):
         raise NotImplementedError("This method should be overridden by subclasses.")
@@ -60,12 +99,20 @@ class BaseCustomWNN(nn.Module):
         Parameters:
             - solution (np.ndarray): A flat array of weights to set in the model.
         """
+        if len(solution) != self.get_weights_size():
+            raise ValueError("Wrong number of trainable weights.")
         with torch.no_grad():
             idx = 0
             for param in self.parameters():
+                if not param.requires_grad:
+                    continue
                 param_size = param.numel()
                 # Ensure dtype and device consistency
-                param.copy_(torch.tensor(solution[idx:idx + param_size], dtype=param.dtype, device=param.device).view(param.shape))
+                param.copy_(
+                    torch.tensor(
+                        solution[idx : idx + param_size], dtype=param.dtype, device=param.device
+                    ).view(param.shape)
+                )
                 idx += param_size
 
     def get_weights(self):
@@ -75,7 +122,9 @@ class BaseCustomWNN(nn.Module):
         Returns:
             - np.ndarray: Flattened array of the model's weights.
         """
-        return np.concatenate([param.data.cpu().numpy().flatten() for param in self.parameters()])
+        return np.concatenate(
+            [param.data.cpu().numpy().flatten() for param in self.parameters() if param.requires_grad]
+        )
 
     def get_weights_size(self):
         """
@@ -97,7 +146,7 @@ class CustomWaveletWeightedLinearNetwork(BaseCustomWNN):
     The output layer is a standard linear layer. (weights and bias)
 
     Examples: The number of parameters for WNN(3, 5, 1) is:
-    3 * 5 (weights) + 5 (centers) + 5 (scales) + 5 (weights at output layer) + 1 (bias ouput) = 3 * 5 + 5 + 5 + 1 = 26
+    3 * 5 (weights) + 5 (centers) + 5 (scales) + 5 (weights at output layer) + 1 (bias ouput) = 3 * 5 + 5 + 5 + 5 + 1 = 31
 
     Attributes:
         wavelet_layer (WaveletWeightedLinearLayer): The wavelet-based weighted linear layer.
@@ -109,8 +158,9 @@ class CustomWaveletWeightedLinearNetwork(BaseCustomWNN):
 
     def __init__(self, input_dim, hidden_dim, output_dim, wavelet_fn="morlet", act_output=None, seed=None):
         super().__init__(input_dim, hidden_dim, output_dim, wavelet_fn, act_output, seed)
-        self.wavelet_layer = WaveletWeightedLinearLayer(input_dim, hidden_dim, self.wavelet_fn)
-        self.output_layer = nn.Linear(hidden_dim, output_dim)
+        with seeded_initialization(seed):
+            self.wavelet_layer = WaveletWeightedLinearLayer(input_dim, hidden_dim, self.wavelet_fn)
+            self.output_layer = nn.Linear(hidden_dim, output_dim)
 
     def forward(self, x):
         """
@@ -128,7 +178,7 @@ class CustomWaveletWeightedLinearNetwork(BaseCustomWNN):
         return out
 
 
-class CustomWaveletProductNetwork (BaseCustomWNN):
+class CustomWaveletProductNetwork(BaseCustomWNN):
     """
     A custom wavelet neural network using a product-based wavelet layer.
     This network computes the wavelet function for each input dimension, takes the product
@@ -152,8 +202,9 @@ class CustomWaveletProductNetwork (BaseCustomWNN):
 
     def __init__(self, input_dim, hidden_dim, output_dim, wavelet_fn="morlet", act_output=None, seed=None):
         super().__init__(input_dim, hidden_dim, output_dim, wavelet_fn, act_output, seed)
-        self.wavelet_layer = WaveletProductLayer(input_dim, hidden_dim, self.wavelet_fn)
-        self.output_layer = nn.Linear(hidden_dim, output_dim)
+        with seeded_initialization(seed):
+            self.wavelet_layer = WaveletProductLayer(input_dim, hidden_dim, self.wavelet_fn)
+            self.output_layer = nn.Linear(hidden_dim, output_dim)
 
     def forward(self, x):
         """
@@ -171,7 +222,7 @@ class CustomWaveletProductNetwork (BaseCustomWNN):
         return out
 
 
-class CustomWaveletSummationNetwork (BaseCustomWNN):
+class CustomWaveletSummationNetwork(BaseCustomWNN):
     """
     A custom wavelet neural network using a summation-based wavelet layer.
 
@@ -196,8 +247,9 @@ class CustomWaveletSummationNetwork (BaseCustomWNN):
 
     def __init__(self, input_dim, hidden_dim, output_dim, wavelet_fn="morlet", act_output=None, seed=None):
         super().__init__(input_dim, hidden_dim, output_dim, wavelet_fn, act_output, seed)
-        self.wavelet_layer = WaveletSummationLayer(input_dim, hidden_dim, self.wavelet_fn)
-        self.output_layer = nn.Linear(hidden_dim, output_dim)
+        with seeded_initialization(seed):
+            self.wavelet_layer = WaveletSummationLayer(input_dim, hidden_dim, self.wavelet_fn)
+            self.output_layer = nn.Linear(hidden_dim, output_dim)
 
     def forward(self, x):
         """
@@ -215,7 +267,7 @@ class CustomWaveletSummationNetwork (BaseCustomWNN):
         return out
 
 
-class CustomWaveletExpansionNetwork (BaseCustomWNN):
+class CustomWaveletExpansionNetwork(BaseCustomWNN):
     """
     A custom wavelet neural network using a feature expansion-based wavelet layer.
 
@@ -240,8 +292,9 @@ class CustomWaveletExpansionNetwork (BaseCustomWNN):
 
     def __init__(self, input_dim, hidden_dim, output_dim, wavelet_fn="morlet", act_output=None, seed=None):
         super().__init__(input_dim, hidden_dim, output_dim, wavelet_fn, act_output, seed)
-        self.wavelet_layer = WaveletExpansionLayer(input_dim, hidden_dim, self.wavelet_fn)
-        self.output_layer = nn.Linear(input_dim * hidden_dim, output_dim)
+        with seeded_initialization(seed):
+            self.wavelet_layer = WaveletExpansionLayer(input_dim, hidden_dim, self.wavelet_fn)
+            self.output_layer = nn.Linear(input_dim * hidden_dim, output_dim)
 
     def forward(self, x):
         """
